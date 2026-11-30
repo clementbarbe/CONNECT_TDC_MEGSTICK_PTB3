@@ -10,6 +10,7 @@ settings.LinearRangeRatio = 0.5; % legacy linear scale; adjustable by the curve 
 settings.DefaultCalibration = [-29376 -31482 27242 30784];
 settings.DeadZone = 0.02;           % fraction of calibrated travel
 settings.Rest.ReturnRadius = 0.15; % tolerated distance from the preceding starting point
+settings.Rest.MovementThreshold = 0.02; % inward travel required to detect return onset
 settings.Rest.StableDuration = 0.3; % seconds held near the starting point
 settings.Rest.MinSamples = 5;
 settings.Rest.StabilityTolerance = 0.02; % peak-to-peak, per axis; small hand tremor allowed

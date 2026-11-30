@@ -34,7 +34,7 @@ assert(~ADAPT.JoystickDevice('status').Open);
 handles = guidata(handles.AMEDYST_GUI);
 assert(strcmp(handles.JoystickCalibrations.USBHID,usbCalibration));
 assert(isequal(sscanf(get(handles.edit_xmin_ymin_xmax_ymax,'String'),'%f')',limits));
-assert(strcmp(get(handles.pushbutton_MEG_Task1,'Enable'),'on'));
+assert(strcmp(get(handles.pushbutton_MEG_Run,'Enable'),'on'));
 
 % The real reported failure: both inverted ADC axes stay negative, with a
 % nonzero rest in the middle of their range. Calibration must cover all four

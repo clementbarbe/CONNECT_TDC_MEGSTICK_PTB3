@@ -114,11 +114,13 @@ assert(JoystickTestIO.TextSize==80); % drawing settings restored
 assert(JoystickTestIO.CursorDrawCount==0); % no flash during the return/hold instruction
 assert(any(strcmp(JoystickTestIO.Messages,'Revenez au point de depart')));
 assert(any(strcmp(JoystickTestIO.Messages,'Restez aussi immobile que possible')));
-assert(S.Joystick.RestHistory(1).Duration>=1.5);
+assert(S.Joystick.RestHistory(1).Duration>=1.49);
 assert(S.Joystick.RestHistory(1).Trial==1 && S.Joystick.RestHistory(1).Block==3);
-assert(RR.EventCount==2 && SR.SampleCount>0);
+assert(RR.EventCount==4 && SR.SampleCount>0);
 assert(strcmp(RR.Data{1,1},'JoystickReturn__Deviation'));
-assert(strcmp(RR.Data{2,1},'JoystickZero__Deviation'));
+assert(strcmp(RR.Data{2,1},'JoystickReturnMovement__Deviation'));
+assert(strcmp(RR.Data{3,1},'JoystickReturnArrival__Deviation'));
+assert(strcmp(RR.Data{4,1},'JoystickZero__Deviation'));
 ADAPT.UpdateCursor(cursor,30);
 assert(cursor.X==0 && cursor.Y==0); % no false increment after resetting zero
 

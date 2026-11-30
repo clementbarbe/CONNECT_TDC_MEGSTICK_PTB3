@@ -52,8 +52,9 @@ for block = 1 : size(Paradigm,1)
         % xy = xy/targetY; % normalize
         
         % KND:  Signed AUC
-        signed_auc = trapz(xy(:,1),xy(:,2));
-        auc = abs(trapz(xy(:,1),xy(:,2)));
+        metrics = ADAPT.TrajectoryMetrics(samples(frame_start:frame_stop,:),data_in_block(trial,6));
+        signed_auc = metrics.SignedAUC;
+        auc = metrics.AUC;
         
         s.Trials(trial).idx         = data_in_block(trial,2);
         s.Trials(trial).frame_start = frame_start;
@@ -75,7 +76,9 @@ for block = 1 : size(Paradigm,1)
         s.signed_auc(trial) = signed_auc;
 
         % KND: Peak Velocity
-        [  s.Trials(trial).peak_Velocity.value ,  s.Trials(trial).peak_Velocity.sample ] = max(sum(diff(xy,1,1).^2,2));
+        s.Trials(trial).peak_Velocity.value = metrics.PeakVelocity;
+        s.Trials(trial).peak_Velocity.sample = metrics.PeakSample;
+        s.Trials(trial).peak_Velocity.unit = 'pixels/second';
         
     end % trial
     

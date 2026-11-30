@@ -4,7 +4,7 @@ global S
 if strcmp(S.OperationMode,'Acquisition')
     
     disp('----------------------------------')
-    disp('      Waiting for trigger "5("     ')
+    fprintf('Attente du trigger : %s (ou trigger serie PJS).\n',KbName(S.Parameters.Keybinds.TTL_t_ASCII));
     disp('                OR                ')
     disp('      Press "Escape" to abort     ')
     disp('----------------------------------')
@@ -37,37 +37,12 @@ if strcmp(S.OperationMode,'Acquisition')
         
         if keyIsDown
             
-            switch S.Environement
-                
-                case 'MRI'
-                    
-                    if keyCode(S.Parameters.Keybinds.TTL_t_ASCII) % || keyCode(S.Parameters.Keybinds.emulTTL_s_ASCII)
-                        
-                        break
-                        
-                    elseif keyCode(S.Parameters.Keybinds.Stop_Escape_ASCII)
-                        
-                        sca
-                        stack = dbstack;
-                        error('WaitingForTTL:Abort','\n ESCAPE key : %s aborted \n',stack.file)
-                        
-                    end
-                    
-                case 'Practice'
-                    
-                    if keyCode(S.Parameters.Keybinds.TTL_t_ASCII) % || keyCode(S.Parameters.Keybinds.emulTTL_s_ASCII)
-                        
-                        break
-                        
-                    elseif keyCode(S.Parameters.Keybinds.Stop_Escape_ASCII)
-                        
-                        sca
-                        stack = dbstack;
-                        error('WitingForTTL:Abort','\n ESCAPE key : %s aborted \n',stack.file)
-                        
-                    end
-                    
-            end % switch
+            if keyCode(S.Parameters.Keybinds.TTL_t_ASCII)
+                break
+            elseif keyCode(S.Parameters.Keybinds.Stop_Escape_ASCII)
+                sca;
+                error('WaitingForTTL:Abort','Attente du trigger interrompue.');
+            end
             
         end
         

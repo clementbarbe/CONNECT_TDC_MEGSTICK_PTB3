@@ -11,8 +11,8 @@ assert 'https://github.com/benoitberanger/StimTemplate/' in install
 assert 'websave(zipFile,repoURL)' in install
 assert 'addpath(installedPath)' in install
 assert 'setup_StimTemplate' in main
-assert 'addpath(localStimTemplate)' in main
-assert main.index('MEG:MissingStimTemplate') < main.index('S.PTB = StartPTB;')
+assert 'vendor' in (root/'setup_AMEDYST.m').read_text()
+assert main.index('MEG:MissingStimTemplate') < main.index('S.PTB=StartPTB();')
 assert 'C:\\Users\\karim.ndiaye\\' not in gui
 assert 'Apache-2.0' in readme
 assert (root/'vendor'/'INSTALLATION.txt').exists()

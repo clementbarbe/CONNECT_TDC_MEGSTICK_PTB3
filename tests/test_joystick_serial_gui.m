@@ -6,11 +6,17 @@ mkdir(folder);
 file = fopen(fullfile(folder,'serialportlist.m'),'w');
 fprintf(file,'function ports=serialportlist(varargin)\nports=["COM7" "COM12"];\nend\n');
 fclose(file);
+file=fopen(fullfile(folder,'Screen.m'),'w');
+fprintf(file,'function value=Screen(varargin)\nvalue=0;\nend\n');
+fclose(file);
 previous = path;
 cleanup = onCleanup(@() restore(previous,folder));
 addpath(folder,'-begin');
 clear serialportlist
+clear Screen
 handles = AMEDYST_GUI;
+assert(isfield(handles,'pushbutton_MEG_Run'));
+assert(~isfield(handles,'pushbutton_MEG_Task1') && ~isfield(handles,'edit_HighReward'));
 ports = get(handles.popup_JoystickSerialPort,'String');
 assert(isequal(ports,{'COM7';'COM12'}));
 assert(strcmp(get(handles.edit_JoystickSerialPort,'String'),'COM7'));
@@ -46,9 +52,9 @@ invoke(handles.popup_JoystickTransport);
 assert(isequal(sscanf(get(handles.edit_xmin_ymin_xmax_ymax,'String'),'%f')',limits));
 
 lock = ADAPT.LockJoystickGUI(handles.AMEDYST_GUI);
-assert(strcmp(get(handles.pushbutton_MEG_Task1,'Enable'),'off'));
+assert(strcmp(get(handles.pushbutton_MEG_Run,'Enable'),'off'));
 clear lock
-assert(strcmp(get(handles.pushbutton_MEG_Task1,'Enable'),'on'));
+assert(strcmp(get(handles.pushbutton_MEG_Run,'Enable'),'on'));
 assert(strcmp(get(handles.edit_JoystickSerialPort,'Enable'),'on'));
 close(handles.AMEDYST_GUI);
 disp('All serial joystick menu assertions passed.');
@@ -64,5 +70,6 @@ fig = findall(0,'Tag','AMEDYST_GUI');
 if ~isempty(fig), close(fig); end
 path(previous);
 clear serialportlist
+clear Screen
 rmdir(folder,'s');
 end

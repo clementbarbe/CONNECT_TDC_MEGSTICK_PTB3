@@ -27,8 +27,12 @@ switch S.Task
         
         RR = EventRecorder( EP.Header , 5000 );
         
-        OutRecorder = SampleRecorder( { 'BlockNumber' 'Trial index', 'jitter duration (s)', 'Deviation (°)', 'Value[0-100]', 'Target angle (°)', 'frame_start', 'frame_stop', 'Reaction time OUT (ms)', 'Travel time OUT (ms)', 'Error Angle', 'Points', 'failedTrial'} , 5000 );
-        InRecorder  = SampleRecorder( { 'BlockNumber' 'Trial index', 'jitter duration (s)', 'Deviation (°)', 'Value[0-100]', 'Target angle (°)', 'frame_start', 'frame_stop', 'Reaction time IN (ms)' , 'Travel time IN (ms)' } , 5000 );
+        metadata = {'Block','Trial','RequestedIntervalS','RotationDeg','ScoringEnabled','TargetDeg'};
+        OutRecorder = SampleRecorder([metadata {'FrameStart','FrameStop', ...
+            'ReactionTimeMs','MovementTimeMs','AbsoluteErrorDeg','Points','InvalidTiming'}],5000);
+        InRecorder = SampleRecorder([metadata {'FrameStart','FrameStop', ...
+            'ReturnReactionTimeMs','ReturnTravelTimeMs','ReturnStabilizationTimeMs', ...
+            'ReturnTotalTimeMs','ReturnRequired','ReturnComplete'}],5000);
         
 end
 
@@ -37,16 +41,17 @@ RR.AddStartTime( 'StartTime' , 0 );
 
 %% Sample recorder
 
-SR = SampleRecorder( { 'time (s)', 'X (pixels)', 'Y (pixels)', 'R (pixels)', 'Theta (°)' } ,...
+SR = SampleRecorder( {'TimeS','CursorXpx','CursorYpx','CursorRpx','CursorThetaDeg', ...
+    'InputXpx','InputYpx','DeviceX','DeviceY','ZeroX','ZeroY'} ,...
     round(EP.Data{end,2}*S.PTB.FPS*1.20) ); % ( duration of the task +20% )
 
 %% Prepare the logger of MRI triggers
 
 KbName('UnifyKeyNames');
 
-KL = KbLogger( ...
-    [ struct2array(S.Parameters.Keybinds) S.Parameters.Fingers.All ] ,...
-    [ KbName(struct2array(S.Parameters.Keybinds)) S.Parameters.Fingers.Names ] );
+keys = cell2mat(struct2cell(S.Parameters.Keybinds)');
+KL = KbLogger([keys S.Parameters.Fingers.All], ...
+    [KbName(keys) S.Parameters.Fingers.Names]);
 
 % Start recording events
 KL.Start;

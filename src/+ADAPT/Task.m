@@ -1,660 +1,267 @@
-function [ TaskData ] = Task
+function TaskData = Task()
+%TASK Complete MEG session, with one terminal outcome and one real return/attempt.
 global S prevX prevY newX newY
-
+[EP,parameters]=ADAPT.Planning();
+[ER,RR,KL,SR,OutRecorder,InRecorder]=Common.PrepareRecorders(EP);
+loggerCleanup=onCleanup(@stopLogger); %#ok<NASGU>
+Cross=ADAPT.Prepare.Cross();
+BigCircle=ADAPT.Prepare.BigCircle();
+[Target,Center]=ADAPT.Prepare.Target();
+Cursor=ADAPT.Prepare.Cursor();
+Point=Cursor.CopyObject;
+Point.diskCurrentColor=[255 255 0];
+Score=ADAPT.Prepare.Probability();
+ringRadius=(BigCircle.diameter-BigCircle.thickness)/2;
+trials=repmat(ADAPT.EmptyTrial(),0,1);
+TaskData=struct('EP',EP,'Parameters',parameters,'TargetBigCirclePosition',ringRadius, ...
+    'SessionStatus','interrupted','SchemaVersion',2);
+StartTime=[]; StopTime=[]; EXIT=false; previousMovementEnd=NaN;
+activeTrial=false; event=[];
 try
-    %% Tunning of the task
-    % 
-    % [ EP, Parameters ] = ADAPT.PlanningEdited;
-    [ EP, Parameters ] = ADAPT.Planning;
-
-
-    % End of preparations
-    EP.BuildGraph;
-    TaskData.EP = EP;
-
-    %% Prepare event record and keybinf logger
-    [ ER, RR, KL, SR, OutRecorder, InRecorder ] = Common.PrepareRecorders( EP );
-
-    %% Prepare objects
-    Cross                  = ADAPT.Prepare.Cross      ;
-    BigCircle              = ADAPT.Prepare.BigCircle  ;
-    [ Target, PrevTarget ] = ADAPT.Prepare.Target     ;
-    Cursor                 = ADAPT.Prepare.Cursor     ;
-    Probability            = ADAPT.Prepare.Probability;
-    MarkingPoint           = Cursor.CopyObject;
-
-    %% Go
-    % Initialize some variables
-    EXIT = 0;
-    joystickNeedsRecentering = strcmp(S.InputMethod,'Joystick');
-    TargetBigCirclePosition = (BigCircle.diameter-BigCircle.thickness)/2;
-    Red    = [255 0   0  ];
-    Green  = [0   255 0  ];
-    Yellow = [255 255 0 ];
-    MarkingPoint.diskCurrentColor = Yellow;
-
-    Common.SendParPortMessage( 'Task' )
-
-    % Loop over the EventPlanning
-    for evt = 1 : size( EP.Data , 1 )
-
-        if S.Verbosity
-            Common.CommandWindowDisplay( EP, evt );
+    if strcmp(S.InputMethod,'Joystick')
+        [newX,newY]=ADAPT.QueryJoystickData(Cursor.screenX,Cursor.screenY);
+    else
+        SetMouse(Cursor.Xorigin,Cursor.Yorigin,Cursor.wPtr);
+        [newX,newY]=ADAPT.QueryMouseData(Cursor.wPtr,Cursor.Xorigin,Cursor.Yorigin,Cursor.screenY);
+    end
+    prevX=newX; prevY=newY; Cursor.Move(newX,newY);
+    Cross.Draw; Screen('Flip',S.PTB.wPtr);
+    StartTime=Common.StartTimeEvent();
+    Common.SendParPortMessage('Task');
+    % Trial zero identifies positioning before the first experimental attempt.
+    first=find(cellfun(@(x)~isempty(x),EP.Data(:,5)),1);
+    event=EP.Data(first,:); event{5}=0;
+    [EXIT,StopTime,TaskData.InitialRecenter]=ADAPT.RecenterJoystick( ...
+        Cursor,BigCircle,Cross,ER,RR,SR,StartTime,event);
+    for evt=2:size(EP.Data,1)-1
+        if EXIT, break; end
+        event=EP.Data(evt,:);
+        if strcmp(event{1},'PauseTime')
+            onset=drawFrame(0,false,'Pause');
+            ER.AddEvent([{'PauseTime',onset-StartTime,[]} event(4:end)]);
+            logEvent('PauseTime',onset);
+            while GetSecs-onset<event{3}
+                drawFrame(0,false,sprintf('Pause : %d s restantes',ceil(event{3}-(GetSecs-onset))));
+                [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime);
+                if EXIT, break; end
+            end
+            if ~EXIT
+                nextEvent=EP.Data(evt+1,:); nextEvent{5}=0;
+                [EXIT,StopTime]=ADAPT.RecenterJoystick( ...
+                    Cursor,BigCircle,Cross,ER,RR,SR,StartTime,nextEvent);
+            end
+            continue
         end
-
-        switch EP.Data{evt,1}
-
-            case 'StartTime' % --------------------------------------------
-
-                % Fetch initialization data
-                switch S.InputMethod
-                    case 'Joystick'
-                        [newX, newY] = ADAPT.QueryJoystickData( Cursor.screenX, Cursor.screenY );
-                    case 'Mouse'
-                        SetMouse(Cursor.Xptb,Cursor.Yptb,Cursor.wPtr);
-                        [newX, newY] = ADAPT.QueryMouseData( Cursor.wPtr, Cursor.Xorigin, Cursor.Yorigin, Cursor.screenY );
-                end
-
-                % Here at initialization, we don't apply deviation, just fetche raw data
-                Cursor.Move(newX,newY);
-
-                prevX = newX;
-                prevY = newY;
-
-                % Fixation Cross Draw
-                Cross.Draw
-                Screen('DrawingFinished',S.PTB.wPtr);
-                Screen('Flip',S.PTB.wPtr);
-
-                StartTime = Common.StartTimeEvent;
-
-            case 'StopTime' % ---------------------------------------------
-
-                StopTime = GetSecs;
-
-                % Record StopTime
-                ER.AddStopTime( 'StopTime' , StopTime - StartTime );
-                RR.AddStopTime( 'StopTime' , StopTime - StartTime );
-
-                ShowCursor;
-                Priority( 0 );
-
-            case 'PauseTime' % timed block transition; also safe before first trial
-                duration = EP.Data{evt,3};
-                pauseStart = GetSecs;
-                pauseFirstFrame = true;
-                while GetSecs - pauseStart < duration
-                    BigCircle.Draw;
-                    if duration >= 60
-                        message = sprintf('Pause : %d s restantes', ...
-                            ceil(duration - (GetSecs-pauseStart)));
-                    else
-                        message = sprintf('Pause inter-bloc : %d s', ...
-                            ceil(duration - (GetSecs-pauseStart)));
-                    end
-                    DrawFormattedText(S.PTB.wPtr,message,'center','center',[255 255 255]);
-                    ADAPT.UpdateCursor(Cursor,0);
-                    Screen('DrawingFinished',S.PTB.wPtr);
-                    lastFlipOnset = Screen('Flip',S.PTB.wPtr);
-                    SR.AddSample([lastFlipOnset-StartTime Cursor.X Cursor.Y Cursor.R Cursor.Theta]);
-                    if pauseFirstFrame
-                        RR.AddEvent([{'PauseTime',lastFlipOnset-StartTime,[]} EP.Data(evt,4:end)]);
-                        pauseFirstFrame = false;
-                    end
-                    [ EXIT, StopTime ] = Common.Interrupt(ER,RR,StartTime);
-                    if EXIT, break; end
-                end
-                % Rest can drift during a long block break.
-                joystickNeedsRecentering = strcmp(S.InputMethod,'Joystick');
-
-            case {'Direct_Pre', 'Deviation', 'No_vision'} % --------------------------------
-
-                % Echo in the command window
-                if S.Verbosity
-                    % fprintf('#%3d deviation=%3° target=%3d° value=%3d%% Noreward=%d \n',round(cell2mat(EP.Data(evt,[5 6 7 9]))));
-                    fprintf('#%3d deviation=%3° target=%3d° value=%3d%% Noreward=%d \n',EP.Data{evt,5},EP.Data{evt,6},EP.Data{evt,7},EP.Data{evt,9});
-                end
-
-                %% ~~~ Jitter between trials ~~~
-
-                stepJitterRunning  = 1;
-                counter_step_jitter = 0;
-                
-                ThisTrialPausePremotor = EP.Get('Premotor',evt);
-                if exist('previousMovementEnd','var') && ~isempty(previousMovementEnd)
-                    jitterDeadline = previousMovementEnd + EP.Data{evt,8};
-                else
-                    jitterDeadline = GetSecs + EP.Data{evt,8};
-                end
-
-                while stepJitterRunning
-
-                    counter_step_jitter = counter_step_jitter + 1;
-
-                    BigCircle.Draw;
-                    Cross.Draw;
-                    ADAPT.UpdateCursor(Cursor, EP.Get('Deviation',evt));
-
-                    if S.Verbosity
-                        DrawFormattedText(S.PTB.wPtr,'Pause...','center');
-                    end
-
-                    Screen('DrawingFinished',S.PTB.wPtr);
-                    lastFlipOnset = Screen('Flip',S.PTB.wPtr);
-                    SR.AddSample([lastFlipOnset-StartTime Cursor.X Cursor.Y Cursor.R Cursor.Theta]);
-
-                    %   % Record trial onset & step onset
-                    if counter_step_jitter == 1
-                        % Original version:
-                        % ER.AddEvent({EP.Data{evt,1}            lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9}})
-                        
-                        % KND
-                        % Should Add signedAUC and PeakVelocity per trial
-                        % info here?
-                        ER.AddEvent([{            EP.Data{evt,1}  lastFlipOnset-StartTime []} EP.Data(evt,4:end)]);
-                        RR.AddEvent([{['Jitter__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end)]);
-                        step0onset = lastFlipOnset;
-                        Common.SendParPortMessage( 'Jitter' )
-                    end
-
-                    if joystickNeedsRecentering
-                        [EXIT,StopTime] = ADAPT.RecenterJoystick( ...
-                            Cursor,BigCircle,Cross,ER,RR,SR,StartTime,EP.Data(evt,:));
-                        joystickNeedsRecentering = false;
-                        if EXIT, break; end
-                        continue % refresh the jitter frame/time after calibration
-                    end
-
-                    if lastFlipOnset >= jitterDeadline
-                        stepJitterRunning = 0;
-                    end
-
-                    % Check if ESCAPE 
-                    [ EXIT, StopTime ] = Common.Interrupt(ER,RR,StartTime);
-                    if EXIT                      
-                        break
-                    end
-
-                end % while
-
-                if EXIT
-                    break
-                end
-
-
-                %% ~~~ Pause before start of motor sequence ~~~
-
-                stepPauseBeforeMotor  = 1;
-                counter_step_pause_preMotor = 0;
-
-                while stepPauseBeforeMotor
-
-                    counter_step_pause_preMotor = counter_step_pause_preMotor + 1;
-
-                    BigCircle.Draw
-                    Cross.Draw
-                    ADAPT.UpdateCursor(Cursor, EP.Get('Deviation',evt))
-
-                    Screen('DrawingFinished',S.PTB.wPtr);
-                    lastFlipOnset = Screen('Flip',S.PTB.wPtr);
-                    SR.AddSample([lastFlipOnset-StartTime Cursor.X Cursor.Y Cursor.R Cursor.Theta])
-
-                    % Record trial onset & step onset
-                    if counter_step_pause_preMotor == 1                        
-                        RR.AddEvent([{['Jitter__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end)]);                        
-                        step5onset = lastFlipOnset;
-                        Common.SendParPortMessage( 'PausePreMotor' )
-                    end
-                     
-                    if lastFlipOnset >= step5onset + ThisTrialPausePremotor
-                        stepPauseBeforeMotor = 0;
-                    end
-
-                   % Check if ESCAPE 
-                    [ EXIT, StopTime ] = Common.Interrupt(ER,RR,StartTime);
-                    if EXIT
-                        break
-                    end
-
-                end % while
-
-                %% ~~~ Draw target @ center ~~~
-
-                BigCircle.Draw
-                Cross.Draw
-
-                Target.frameCurrentColor = Target.frameBaseColor;
-                Target.Move(0,0)
-                Target.Draw
-
-                PrevTarget.frameCurrentColor = Red;
-                PrevTarget.Move( TargetBigCirclePosition, EP.Get('Target',evt)  )
-
-                ADAPT.UpdateCursor(Cursor, EP.Get('Deviation',evt))
-                Cursor.Draw
-
-                Screen('DrawingFinished',S.PTB.wPtr);
-                flipOnset_step_3 = Screen('Flip',S.PTB.wPtr);
-                SR.AddSample([flipOnset_step_3-StartTime Cursor.X Cursor.Y Cursor.R Cursor.Theta])
-                % RR.AddEvent({['GoBack__Start__'  EP.Data{evt,1}] flipOnset_step_3-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9}})
-                RR.AddEvent([{['GoBack__Start__' EP.Data{evt,1}] flipOnset_step_3-StartTime []} EP.Data(evt,4:end) ]);
-
-                Common.SendParPortMessage( 'GoBack__Start' )
-
-                startCursorInTarget = [];
-                ReactionTimeIN = NaN;
-                TravelTimeIN = NaN;
-                stepGoBackRunning   = 1;
-                draw_PrevTraget      = 1;
-                has_already_traveled = 0;
-                frame_start = SR.SampleCount;
-                counter_step_go_back = 0;
-
-                while stepGoBackRunning
-                    counter_step_go_back = counter_step_go_back + 1;
-                    BigCircle.Draw
-                    Cross.Draw
-                    Target.Draw
-                    ADAPT.UpdateCursor(Cursor, EP.Get('Deviation',evt))
-                    Cursor.Draw
-                    Screen('DrawingFinished',S.PTB.wPtr);
-                    lastFlipOnset = Screen('Flip',S.PTB.wPtr);
-                    SR.AddSample([lastFlipOnset-StartTime Cursor.X Cursor.Y Cursor.R Cursor.Theta])
-
-                    % Record step onset
-                    if counter_step_go_back == 1
-                        %RR.AddEvent({['Move@Center__' EP.Data{evt,1}] lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9}})
-                        RR.AddEvent([{['Move@Center__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-                    end
-
-                    % Is cursor center in the previous target (@ ring) ?
-                    if     ADAPT.IsOutside(Cursor,PrevTarget) &&  draw_PrevTraget % yes
-                    elseif ADAPT.IsOutside(Cursor,PrevTarget) && ~draw_PrevTraget % back inside
-                    elseif draw_PrevTraget % just outside
-                        PrevTarget.frameCurrentColor = PrevTarget.frameBaseColor;
-                        draw_PrevTraget = 0;
-                        ReactionTimeIN = lastFlipOnset - flipOnset_step_3;
-                        %RR.AddEvent({['GoBack__RT__' EP.Data{evt,1}] lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9} })
-                        RR.AddEvent([{['GoBack__RT__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-
-                    else
-                    end
-
-                    % Is cursor center in target ?
-                    if ADAPT.IsInside(Cursor,Target) % yes
-                        Target.frameCurrentColor = Green;
-                        if isempty(startCursorInTarget) % Cursor has just reached the target
-                            startCursorInTarget = lastFlipOnset;
-
-                            if ~has_already_traveled
-                                TravelTimeIN = lastFlipOnset - flipOnset_step_3 - ReactionTimeIN;
-                                has_already_traveled = 1;
-                            end
-
-                        elseif lastFlipOnset >= startCursorInTarget + Parameters.TimeSpentOnTargetToValidate % Cursor remained in the target long enough
-                            stepGoBackRunning = 0;
-                            %RR.AddEvent({['GoBack__TT__' EP.Data{evt,1}] lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9} })
-                            RR.AddEvent([{['GoBack__RT__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-                            Common.SendParPortMessage( 'GoBack__TT' )
-                        end
-
-                    else % no, then reset
-                        startCursorInTarget = []; % reset
-                        Target.frameCurrentColor = Target.frameBaseColor;
-                    end
-
-                    % Check if ESCAPE 
-                    [ EXIT, StopTime ] = Common.Interrupt(ER,RR,StartTime);
-                    if EXIT
-                        break
-                    end
-
-                end % while : Setp 4
-
-                Target.frameCurrentColor = Target.frameBaseColor;
-                frame_stop = SR.SampleCount;
-
-                if EXIT
-                    break
-                else
-                    InRecorder.AddSample([EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,8} EP.Data{evt,6} EP.Data{evt,9} EP.Data{evt,7} frame_start frame_stop round(ReactionTimeIN*1000) round(TravelTimeIN*1000)])
-                end
-
-
-                %% ~~~ Draw target @ big ring ~~~
-
-                BigCircle.Draw
-                Cross.Draw
-
-                Target.frameCurrentColor = Target.frameBaseColor;
-                Target.Move( TargetBigCirclePosition, EP.Get('Target',evt) )
-                %                 Target.value = EP.Get('Probability',evt);
-                %                 Target.valueCurrentColor = GetColor(Target.value);
-                Target.Draw
-
-                PrevTarget.frameCurrentColor =  BigCircle.frameBaseColor;
-                PrevTarget.Move( 0, 0 )
-                PrevTarget.Draw
-
-                ADAPT.UpdateCursor(Cursor, EP.Get('Deviation',evt))
-
-                Screen('DrawingFinished',S.PTB.wPtr);
-                flipOnset_step_Action = Screen('Flip',S.PTB.wPtr);
-
-                SR.AddSample([flipOnset_step_Action-StartTime Cursor.X Cursor.Y Cursor.R Cursor.Theta])
-                %RR.AddEvent({['Motor__Start' EP.Data{evt,1}] flipOnset_step_Action-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9}})
-                RR.AddEvent([{['Motor__Start' EP.Data{evt,1}] flipOnset_step_Action-StartTime []} EP.Data(evt,4:end) ]);
-
-                Common.SendParPortMessage( 'Motor__Start' )
-
-
-                %% ~~~ User moves cursor to target @ big ring  ~~~
-                stepActionRunning   = 1;
-                draw_PrevTraget      = 1;
-                has_already_traveled = 0;
-                passed    = 0;
-                frame_start = SR.SampleCount;
-                counter_step_Action = 0;
-                ReactionTimeOUT = NaN;
-                TravelTimeOUT   = NaN;
-                too_late = 0;
-
-                while stepActionRunning
-
-                    counter_step_Action = counter_step_Action + 1;
-
-                    BigCircle.Draw   % ici
-                    Cross.Draw
-                    Target.Draw
-                    if draw_PrevTraget
-                        PrevTarget.Draw
-
-                    end
-
-                    PrevCursor = Cursor.CopyObject;     %%%% à modifier
-                    ADAPT.UpdateCursor(Cursor, EP.Get('Deviation',evt))
-
-                    if Cursor.R <= TargetBigCirclePosition - 2;
-                        if draw_PrevTraget || EP.Data{evt,11}
-                            Cursor.Draw
-                        end
-                    end
-                    Screen('DrawingFinished',S.PTB.wPtr);
-                    lastFlipOnset = Screen('Flip',S.PTB.wPtr);
-                    SR.AddSample([lastFlipOnset-StartTime Cursor.X Cursor.Y Cursor.R Cursor.Theta])
-
-                    % Record step onset
-                    if counter_step_Action == 1
-                        %RR.AddEvent({['Move@Ring__' EP.Data{evt,1}] lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9} })
-                        RR.AddEvent([{['Move@Ring__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-                    end
-
-                    if     ADAPT.IsOutside(Cursor,PrevTarget) &&  draw_PrevTraget % yes
-                    elseif ADAPT.IsOutside(Cursor,PrevTarget) && ~draw_PrevTraget % back inside
-                    elseif draw_PrevTraget % just outside
-                        PrevTarget.frameCurrentColor = PrevTarget.frameBaseColor;
-                        draw_PrevTraget = 0;
-                        ReactionTimeOUT = lastFlipOnset - flipOnset_step_Action;
-                        %RR.AddEvent({['Motor__RT__' EP.Data{evt,1}] lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9} })
-                        RR.AddEvent([{['Move@Ring__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-                        Common.SendParPortMessage( 'Motor__RT' )
-                    else
-                    end
-
-                    % Has time elapsed? 
-                    if (lastFlipOnset - flipOnset_step_Action - ReactionTimeOUT) >= Parameters.TravelMaxDuration && ~has_already_traveled
-                        Target.frameCurrentColor    = Red;
-                        TravelTimeOUT = lastFlipOnset - flipOnset_step_Action - ReactionTimeOUT;
-                        too_late  = 1;
-                        RR.AddEvent([{['Motor__TTOVER__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-                        Common.SendParPortMessage( 'Motor__TO' )
-                        stepActionRunning = 0;
-                        eAngle = 0;
-                        note   = 0;
-                    end
-
-                    % Is cursor center in target ?
-                    if ADAPT.IsInside(Cursor,Target) && ~too_late 
-                        Target.frameCurrentColor = Green;
-                        [x,y] = ADAPT.estimate_intersection(PrevCursor, Cursor, BigCircle);
-                        passed = 1;
-                        MarkingPoint.Move(x,y);
-                        if ~has_already_traveled
-                            TravelTimeOUT = lastFlipOnset - flipOnset_step_Action - ReactionTimeOUT;
-                            has_already_traveled = 1;
-                        end
-
-                        if EP.Get('Rew',evt)
-                            note = Parameters.HitTarget(EP.Get('Rew',evt));
-                        else
-                            note = 0;
-                        end
-                        stepActionRunning = 0;
-                        eAngle = 0;
-                        %RR.AddEvent({['Motor__TT__' EP.Data{evt,1}] lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9}})
-                        RR.AddEvent([{['Motor__TT__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-                        Common.SendParPortMessage( 'Motor__TT' )
-
-                    elseif ((Cursor.R >= TargetBigCirclePosition - 1) && ...
-                            PrevCursor.R < TargetBigCirclePosition ) || passed   % ADAPT.IsInCircle( PrevCursor, BigCircle )  % (abs(Cursor.R - BigCircle.diameter/2) < 8
-                        % is cursor out BigCircle
-                        TravelTimeOUT = lastFlipOnset - flipOnset_step_Action - ReactionTimeOUT;
-
-                        %  BigCircle.frameCurrentColor = Red;
-                        [x,y] = ADAPT.estimate_intersection(PrevCursor, Cursor, BigCircle);
-                        passed = 1;
-                        MarkingPoint.Move(x,y);
-
-                        if ADAPT.IsInside(MarkingPoint,Target)
-                            Target.frameCurrentColor = Green;
-                            passed = 1;
-                            if EP.Get('Rew',evt)
-                                note = Parameters.HitTarget(EP.Get('Rew',evt));
-                            else
-                                note = 0;
-                            end
-                            eAngle = 0;
-                            %RR.AddEvent({['Motor__TT__' EP.Data{evt,1}] lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9}})
-                            RR.AddEvent([{['Motor__TT__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-                            Common.SendParPortMessage( 'Motor__TT' )
-                            stepActionRunning = 0;
-                        else
-                            Target.frameCurrentColor = Red;
-                            eAngle = ADAPT.errorAngle(Target.THETA ,  MarkingPoint.Theta );
-                            note   = ADAPT.getNote(eAngle, Parameters.AnglesError,Parameters.Points);
-                            %RR.AddEvent({['Motor__TOut__' EP.Data{evt,1}] lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9}});
-                            RR.AddEvent([{['Motor__TOut__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-                            Common.SendParPortMessage( 'Motor__TOut' )
-                            stepActionRunning = 0;
-                        end
-
-                    end
-
-                   % Check if ESCAPE 
-                    [ EXIT, StopTime ] = Common.Interrupt(ER,RR,StartTime);
-                    if EXIT
-                        break
-                    end
-
-                end % while : Setp 2
-
-                previousMovementEnd = lastFlipOnset;
-                frame_stop = SR.SampleCount;
-                stepShowRewardNotes  = 1;
-                counter_step_show_reward_notes = 0;
-                failedTrial = 0;
-
-                if TravelTimeOUT < Parameters.TravelMinDuration
-                    Probability.color =     S.Parameters.Text.Color;
-                    proba_str = sprintf('\nToo fast\n');
-                    if S.Verbosity
-                        fprintf('TravelTimeOUT: %g<%g',TravelTimeOUT,Parameters.TravelMinDuration);
-                    end
-                    Target.frameCurrentColor = Red;
-
-                    passed = 0;
-                    % eAngle = 0;
-                    note   = 0;
-                    failedTrial = 1;
-                elseif too_late
-                    Probability.color =     S.Parameters.Text.Color;   % S.Parameters.TextColor = [128 128 128]
-                    proba_str = sprintf( '\nToo slow\n');
-                    failedTrial  = 1 ;
-                else
-                    if  EP.Get('Rew',evt) && S.Feedback
-                        proba_str = sprintf( '\n%s%d\n' ,Parameters.Puni, note);%ER.Get('Rew',evt)) ); % looks like "33 %"
-                    elseif ~ S.Feedback && EP.Get('Rew',evt)
-                        Probability.color =     S.Parameters.Text.Color;    % S.Parameters.TextColor = [128 128 128]
-                        proba_st_options = [{'| o'} {'/ ^'} {'_ *'} {'! @'}];
-                        selected_proba = randi(length(proba_st_options));
-                        proba_str = sprintf(proba_st_options{selected_proba})
-                    else
-                        proba_str = sprintf( '' );
-                    end
-                end
-                if EXIT
-                    break
-                else
-                    OutRecorder.AddSample([EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,8} EP.Data{evt,6} EP.Data{evt,9} EP.Data{evt,7} frame_start frame_stop round(ReactionTimeOUT*1000) round(TravelTimeOUT*1000) round(eAngle) round(note) failedTrial])
-                end
-                while stepShowRewardNotes
-                    counter_step_show_reward_notes = counter_step_show_reward_notes + 1;
-                    BigCircle.Draw
-                    Target.Draw
-                    if passed
-                        MarkingPoint.Draw;
-                    end
-                    Probability.Draw( proba_str );
-                    ADAPT.UpdateCursor(Cursor, EP.Get('Deviation',evt))
-                    if strcmp(S.InputMethod,'Joystick')
-                        oldTextSize = Screen('TextSize',S.PTB.wPtr,max(18,round(Cursor.screenY*0.035)));
-                        DrawFormattedText(S.PTB.wPtr,'Revenez au point de depart', ...
-                            'center',Cursor.screenY*0.80,[255 255 255]);
-                        Screen('TextSize',S.PTB.wPtr,oldTextSize);
-                    end
-
-                    Screen('DrawingFinished',S.PTB.wPtr);
-                    lastFlipOnset = Screen('Flip',S.PTB.wPtr);
-                    SR.AddSample([lastFlipOnset-StartTime Cursor.X Cursor.Y Cursor.R Cursor.Theta])
-
-                    % Record trial onset & step onset
-                    if counter_step_show_reward_notes == 1
-                        %RR.AddEvent({['ShowNote__' EP.Data{evt,1}] lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9}})
-                        RR.AddEvent([{['ShowNote__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-                        step6onset = lastFlipOnset;
-                        Common.SendParPortMessage( 'ShowNote' )
-                    end
-
-                    if lastFlipOnset >= step6onset + Parameters.RewardNoteDuration
-                        stepShowRewardNotes = 0;
-                    end
-
-                    % Check if ESCAPE 
-                    [ EXIT, StopTime ] = Common.Interrupt(ER,RR,StartTime);
-                    if EXIT
-                        break
-                    end
-
-                end % while stepShowRewardNotes
-
-                Probability.color = S.Parameters.TextColor;
-
-                %% ~~~ Pause before dislpay of the reward ~~~
-                BigCircle.frameCurrentColor = BigCircle.frameBaseColor;
-                Target.frameCurrentColor = Target.frameBaseColor;
-                Cursor.diskCurrentColor  =  Cursor.diskBaseColor;
-                Cursor.frameCurrentColor =  Cursor.frameBaseColor;
-                stepPausePostMotor = 1;
-                counter_step_pause_postMotor = 0;
-
-                while stepPausePostMotor
-
-                    counter_step_pause_postMotor = counter_step_pause_postMotor + 1;
-
-                    BigCircle.Draw
-                    Cross.Draw
-                    ADAPT.UpdateCursor(Cursor, EP.Get('Deviation',evt))
-
-                    Screen('DrawingFinished',S.PTB.wPtr);
-                    lastFlipOnset = Screen('Flip',S.PTB.wPtr);
-                    SR.AddSample([lastFlipOnset-StartTime Cursor.X Cursor.Y Cursor.R Cursor.Theta])
-
-                    % Record trial onset & step onset
-                    if counter_step_pause_postMotor == 1
-                        %RR.AddEvent({['PausePreReward__' EP.Data{evt,1}] lastFlipOnset-StartTime [] EP.Data{evt,4} EP.Data{evt,5} EP.Data{evt,6} EP.Data{evt,7} EP.Data{evt,8} EP.Data{evt,9}})
-                        RR.AddEvent([{['PausePreReward__' EP.Data{evt,1}] lastFlipOnset-StartTime []} EP.Data(evt,4:end) ]);
-                        step5onset = lastFlipOnset;
-                        Common.SendParPortMessage( 'PausePreReward' )
-                    end
-
-                    if lastFlipOnset >= step5onset + Parameters.PausePostMotor
-                        stepPausePostMotor = 0;
-                    end
-
-                   % Check if ESCAPE 
-                    [ EXIT, StopTime ] = Common.Interrupt(ER,RR,StartTime);
-                    if EXIT
-                        break
-                    end
-
-                end % while : step 5
-                BigCircle.frameCurrentColor = BigCircle.frameBaseColor;
-
-                if EXIT
-                    break
-                end
-
-                % Recalibrate after every attempt, including misses/timeouts
-                % and the last trial. This time is part of the inter-trial pause.
-                if strcmp(S.InputMethod,'Joystick')
-                    [EXIT,StopTime] = ADAPT.RecenterJoystick( ...
-                        Cursor,BigCircle,Cross,ER,RR,SR,StartTime,EP.Data(evt,:));
-                    if EXIT, break; end
-                end
-
-            otherwise % ---------------------------------------------------
-
-                error('unknown envent')
-
-        end % switch
-
-        % This flag comes from Common.Interrupt, if ESCAPE is pressed
+        trial=ADAPT.EmptyTrial();
+        trial.Block=event{4}; trial.Trial=event{5}; trial.RotationDeg=event{6};
+        trial.TargetDeg=event{7}; trial.ScoringEnabled=event{9};
+        trial.CursorVisible=event{11}; trial.Familiarisation=event{12};
+        trial.Counterbalance=S.MEG.Counterbalance;
+        trial.ScoreFeedbackVisible=logical(S.Feedback && event{9});
+        trial.ScoringRule=strrep(S.Task,'ADAPT_','');
+        trial.TrialOnsetS=drawFrame(event{6},false,'')-StartTime;
+        ER.AddEvent([{event{1},trial.TrialOnsetS,[]} event(4:end)]);
+        logEvent('Jitter',StartTime+trial.TrialOnsetS);
+        Common.SendParPortMessage('Jitter');
+        if isfinite(previousMovementEnd), deadline=previousMovementEnd+event{8};
+        else, deadline=GetSecs+event{8}; end
+        while GetSecs<deadline
+            drawFrame(event{6},false,'');
+            [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime);
+            if EXIT, break; end
+        end
+        if EXIT, break; end
+        Center.Move(0,0);
+        holdStart=NaN;
+        onset=GetSecs; logEvent('CenterHoldStart',onset);
+        Common.SendParPortMessage('GoBack__Start');
+        while true
+            BigCircle.Draw; Cross.Draw; Center.Draw;
+            raw=ADAPT.UpdateCursor(Cursor,event{6});
+            Cursor.Draw;
+            onset=flip(raw);
+            if ADAPT.IsInside(Cursor,Center)
+                if isnan(holdStart), holdStart=onset; end
+                if onset-holdStart>=parameters.TimeSpentOnTargetToValidate, break; end
+            else, holdStart=NaN; end
+            [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime);
+            if EXIT, break; end
+        end
+        if EXIT, break; end
+        logEvent('CenterHoldValidated',onset);
+        Common.SendParPortMessage('GoBack__TT');
+        Target.Move(ringRadius,event{7});
+        Target.frameCurrentColor=Target.frameBaseColor;
+        BigCircle.Draw; Cross.Draw; Target.Draw; Center.Draw;
+        raw=ADAPT.UpdateCursor(Cursor,event{6});
+        onset=flip(raw);
+        trial.TargetOnsetS=onset-StartTime;
+        trial.FrameStart=SR.SampleCount;
+        if isfinite(previousMovementEnd)
+            trial.ActualIntertrialIntervalS=onset-previousMovementEnd;
+        end
+        trials(end+1,1)=trial; activeTrial=true;
+        logEvent('Motor__Start',onset);
+        Common.SendParPortMessage('Motor__Start');
+        movement=ADAPT.NewMovement(onset);
+        geometry=struct('CenterExitRadius',(Center.diameter+Cursor.diameter)/2, ...
+            'RingRadius',ringRadius,'TargetXY',ringRadius*[cosd(event{7}) sind(event{7})], ...
+            'HitRadius',(Target.diameter-Cursor.diameter)/2);
+        while ~movement.Finished
+            previousXY=[Cursor.X Cursor.Y];
+            BigCircle.Draw; Cross.Draw; Target.Draw;
+            if isnan(movement.DepartureTime), Center.Draw; end
+            raw=ADAPT.UpdateCursor(Cursor,event{6});
+            if Cursor.R<ringRadius && (event{11} || isnan(movement.DepartureTime))
+                Cursor.Draw;
+            end
+            time=flip(raw);
+            wasStarted=isfinite(movement.DepartureTime);
+            movement=ADAPT.MovementStep(movement,previousXY,[Cursor.X Cursor.Y],time,geometry,parameters);
+            if ~wasStarted && isfinite(movement.DepartureTime)
+                trial.FrameMovement=SR.SampleCount;
+                logEvent('Motor__RT',movement.DepartureTime);
+                Common.SendParPortMessage('Motor__RT');
+            end
+            [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime);
+            if EXIT, break; end
+        end
+        trial.MovementOnsetS=movement.DepartureTime-StartTime;
+        trial.ReactionTimeMs=(movement.DepartureTime-onset)*1000;
+        trial.FrameStop=SR.SampleCount;
         if EXIT
-            break
+            trials(end)=trial; activeTrial=false; break
         end
-
-    end % for
-
-    % "The end"
-    BigCircle.Draw
-    Cross.Draw
-    ADAPT.UpdateCursor(Cursor, EP.Get('Deviation',evt))
-    Screen('DrawingFinished',S.PTB.wPtr);
-    lastFlipOnset = Screen('Flip',S.PTB.wPtr);
-    SR.AddSample([lastFlipOnset-StartTime Cursor.X Cursor.Y Cursor.R Cursor.Theta])
-    msg.Task        = 12;
-    Common.SendParPortMessage( 'Task' )
-
-
-    %% End of stimulation
-
-    TaskData = Common.EndOfStimulation( TaskData, EP,ER, RR, KL, SR, StartTime, StopTime );
-    TaskData.Parameters = Parameters;
-
-    OutRecorder.ClearEmptySamples;
-    InRecorder. ClearEmptySamples;
-    TaskData.OutRecorder = OutRecorder;
-    TaskData.InRecorder  = InRecorder;
-    assignin('base','OutRecorder', OutRecorder)
-    assignin('base','InRecorder' , InRecorder )
-
-    TaskData.TargetBigCirclePosition = TargetBigCirclePosition;
-
+        trial.MovementEndS=movement.EndTime-StartTime;
+        trial.MovementTimeMs=(movement.EndTime-movement.DepartureTime)*1000;
+        trial.EndpointXpx=movement.EndpointXY(1); trial.EndpointYpx=movement.EndpointXY(2);
+        trial.EndpointMethod=movement.EndpointMethod;
+        trial.Status=movement.Status; trial.HitTarget=double(movement.Hit);
+        trial.ValidTiming=movement.ValidTiming;
+        if all(isfinite(movement.EndpointXY)) && norm(movement.EndpointXY)>0
+            [trial.AbsoluteErrorDeg,trial.SignedErrorDeg]=ADAPT.errorAngle( ...
+                event{7},atan2d(movement.EndpointXY(2),movement.EndpointXY(1)));
+        end
+        trial.Points=ADAPT.ScoreTrial(movement.Hit,movement.ValidTiming, ...
+            trial.AbsoluteErrorDeg,event{9},parameters);
+        if movement.ValidTiming
+            if movement.Hit, name='Motor__TT'; else, name='Motor__TOut'; end
+        else, name='Motor__TTOVER'; end
+        logEvent(name,movement.EndTime);
+        if ~movement.ValidTiming, trigger='Motor__TO';
+        elseif movement.Hit, trigger='Motor__TT';
+        else, trigger='Motor__TOut'; end
+        Common.SendParPortMessage(trigger);
+        previousMovementEnd=movement.EndTime;
+        if isfinite(movement.DepartureTime) && all(isfinite(movement.EndpointXY))
+            segment=SR.Data(trial.FrameStart:trial.FrameStop,1:3);
+            segment=segment(segment(:,1)>trial.MovementOnsetS & segment(:,1)<trial.MovementEndS,:);
+            segment=[trial.MovementOnsetS movement.DepartureXY; segment; ...
+                trial.MovementEndS movement.EndpointXY];
+            metrics=ADAPT.TrajectoryMetrics(segment,event{7});
+            trial.AUCpx2=metrics.AUC; trial.SignedAUCpx2=metrics.SignedAUC;
+            trial.PeakVelocityPxS=metrics.PeakVelocity;
+        end
+        metadata=[event{4} event{5} event{8} event{6} event{9} event{7}];
+        OutRecorder.AddSample([metadata trial.FrameStart trial.FrameStop ...
+            trial.ReactionTimeMs trial.MovementTimeMs trial.AbsoluteErrorDeg ...
+            trial.Points ~trial.ValidTiming]);
+        trials(end)=trial;
+        % Return monitoring starts with the result, not after its display.
+        initialRaw=raw;
+        if strcmp(S.InputMethod,'Mouse'), initialRaw=[newX newY]; end
+        options=struct('InitialRaw',initialRaw,'DrawFeedback',@drawFeedback, ...
+            'FeedbackDuration',parameters.RewardNoteDuration, ...
+            'MinimumDuration',parameters.RewardNoteDuration+parameters.PausePostMotor);
+        [EXIT,StopTime,returned]=ADAPT.RecenterJoystick( ...
+            Cursor,BigCircle,Cross,ER,RR,SR,StartTime,event,options);
+        trial.ReturnOnsetS=returned.Onset;
+        trial.ReturnMovementOnsetS=returned.MovementOnset;
+        trial.ReturnArrivalS=returned.Arrival;
+        trial.ReturnStableS=returned.StableAt;
+        trial.ReturnReactionTimeMs=returned.ReactionTime*1000;
+        trial.ReturnTravelTimeMs=returned.TravelTime*1000;
+        trial.ReturnStabilizationTimeMs=returned.StabilizationTime*1000;
+        trial.ReturnTotalTimeMs=returned.TotalTime*1000;
+        trial.ReturnFrameStart=returned.FrameStart; trial.ReturnFrameStop=returned.FrameStop;
+        trial.ReturnRequired=returned.Required; trial.ReturnComplete=returned.Complete;
+        trial.ZeroX=returned.Center(1); trial.ZeroY=returned.Center(2);
+        trials(end)=trial; activeTrial=false;
+        InRecorder.AddSample([metadata returned.FrameStart returned.FrameStop ...
+            trial.ReturnReactionTimeMs trial.ReturnTravelTimeMs ...
+            trial.ReturnStabilizationTimeMs trial.ReturnTotalTimeMs ...
+            trial.ReturnRequired trial.ReturnComplete]);
+    end
+    if ~EXIT
+        StopTime=GetSecs;
+        ER.AddStopTime('StopTime',StopTime-StartTime);
+        RR.AddStopTime('StopTime',StopTime-StartTime);
+        TaskData.SessionStatus='complete';
+    end
+    TaskData=finish(TaskData);
 catch err
-
-    Common.Catch( err );
-
+    if activeTrial, trials(end)=trial; end
+    TaskData.SessionStatus='error';
+    TaskData.ErrorIdentifier=err.identifier; TaskData.ErrorMessage=err.message;
+    if ~isempty(StartTime)
+        StopTime=GetSecs;
+        ER.AddStopTime('StopTime',StopTime-StartTime);
+        RR.AddStopTime('StopTime',StopTime-StartTime);
+    end
+    TaskData=finish(TaskData);
+    S.TaskData=TaskData; % caller saves partial data before reporting the error
+    rethrow(err);
 end
 
-end % function
-
+    function time=flip(rawAxes)
+        Screen('DrawingFinished',S.PTB.wPtr);
+        time=Screen('Flip',S.PTB.wPtr);
+        ADAPT.RecordSample(SR,time-StartTime,Cursor,rawAxes);
+    end
+    function time=drawFrame(deviation,showCursor,message)
+        BigCircle.Draw; Cross.Draw;
+        rawAxes=ADAPT.UpdateCursor(Cursor,deviation);
+        if showCursor, Cursor.Draw; end
+        if ~isempty(message), DrawFormattedText(S.PTB.wPtr,message,'center','center',[255 255 255]); end
+        time=flip(rawAxes);
+    end
+    function logEvent(name,time)
+        RR.AddEvent([{[name '__' event{1}],time-StartTime,[]} event(4:end)]);
+    end
+    function drawFeedback()
+        if trial.ValidTiming && trial.HitTarget
+            Target.frameCurrentColor=[0 255 0];
+        else, Target.frameCurrentColor=[255 0 0]; end
+        Target.Draw;
+        if trial.ValidTiming
+            Point.Move(trial.EndpointXpx,trial.EndpointYpx); Point.Draw;
+            text='';
+            if event{9} && S.Feedback, text=sprintf('%s%d',parameters.Puni,trial.Points); end
+        elseif strcmp(trial.Status,'too_fast'), text='Too fast';
+        elseif strcmp(trial.Status,'no_response'), text='Pas de reponse';
+        else, text='Too slow'; end
+        Score.Draw(text);
+    end
+    function output=finish(output)
+        SR.ClearEmptySamples; OutRecorder.ClearEmptySamples; InRecorder.ClearEmptySamples;
+        ER.ClearEmptyEvents; RR.ClearEmptyEvents;
+        ER.ComputeDurations; RR.ComputeDurations; ER.MakeBlocks;
+        try
+            KL.GetQueue; KL.Stop; KL.ClearEmptyEvents;
+            if ~isempty(KL.Data)
+                KL.ScaleTime(StartTime); KL.ComputeDurations;
+            else
+                KL.KbEvents=[KL.Header(:) cell(numel(KL.Header),1)];
+            end
+        catch loggerError
+            warning('MEG:LoggerFinalize','%s',loggerError.message);
+        end
+        output.ER=ER; output.RR=RR; output.KL=KL; output.SR=SR;
+        output.OutRecorder=OutRecorder; output.InRecorder=InRecorder;
+        output.Trials=struct2table(trials,'AsArray',true);
+        output.StartTime=StartTime; output.StopTime=StopTime;
+    end
+    function stopLogger()
+        try, KL.Stop; catch, end
+    end
+end

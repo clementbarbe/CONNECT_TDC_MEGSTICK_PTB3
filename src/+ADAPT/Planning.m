@@ -1,5 +1,5 @@
 function [EP, Parameters] = Planning()
-%PLANNING Shared event schedule for Baseline (task 1) and Adaptation (task 2).
+%PLANNING One complete baseline/adaptation session.
 % All numeric column indexes used by existing ADAPT.Task / recorders are
 % preserved; new flags have been APPENDED to the original event headers.
 global S
@@ -36,8 +36,7 @@ switch S.Task
         error('MEG:Task','Expected ADAPT_Reward or ADAPT_Punishment');
 end
 
-Paradigm = MEG.BuildParadigm(S.MEG.Phase,S.MEG.Counterbalance, ...
-    S.OperationMode,S.MEG.FirstBreakSeconds);
+Paradigm = MEG.BuildParadigm(S.MEG.Counterbalance,S.OperationMode);
 
 header = {'event_name','onset(s)','duration(s)','Block#','Trial#', ...
     'Deviation(°)','Target angle (°)','Variable pause duration (s)', ...
@@ -79,5 +78,7 @@ EP.AddStopTime('StopTime',NextOnset(EP));
 Parameters.Paradigm = Paradigm;
 Parameters.NrTrials = trial_counter;
 Parameters.Counterbalance = S.MEG.Counterbalance;
-Parameters.Phase = S.MEG.Phase;
+Parameters.Protocol = 'CONNECT_UP_TO_Date';
+Parameters.EndpointRule = 'target_entry_or_ring_crossing';
+Parameters.ValidityRule = 'finite movement, 100 to 600 ms; spatial misses retained';
 end
