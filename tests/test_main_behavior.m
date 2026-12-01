@@ -12,6 +12,7 @@ fixture=fullfile(root,'tests','fixtures','task_io');
 addpath(fixture,'-begin'); cd(fixture);
 clear Screen GetMouse SetMouse GetSecs KbCheck KbName GetKeyboardIndices StartPTB
 handles=AMEDYST_GUI();
+assert(~isfield(handles,'popup_Scoring') && ~isfield(handles,'checkbox_ATAPT_display_feedback'));
 set(handles.edit_SubjectID,'String',id);
 set(handles.uipanel_CursorInput,'SelectedObject',handles.radiobutton_Mouse);
 ADAPT.JoystickInputCallback('select',handles.uipanel_CursorInput,[]);
@@ -31,7 +32,9 @@ for scenario=1:2
     end
     assert(strcmp(get(handles.pushbutton_MEG_Run,'Enable'),'on'));
     saved=load([S.DataFile '.mat'],'S');
-    assert(saved.S.BehaviorSchemaVersion==2);
+    assert(saved.S.BehaviorSchemaVersion==2 && saved.S.MEG.ProtocolVersion==3);
+    assert(strcmp(saved.S.Task,'ADAPT'));
+    assert(all(saved.S.TaskData.Trials.Points==0));
     assert(strcmp(saved.S.MEG.SessionType,'full') && ~isfield(saved.S.MEG,'Phase'));
     for suffix={'_behavior.csv','_summary.csv','_events.tsv','_SR.mat','_OUT.mat','_IN.mat'}
         assert(exist([S.DataFile suffix{1}],'file')==2);

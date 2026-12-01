@@ -58,4 +58,4 @@ Ces contrôles portent sur l'organisation du code, les paramètres du protocole,
 
 `test_behavior` vérifie les seuils de durée, les franchissements, l’absence de réponse, les écarts circulaires, les règles de score, les phases du retour, les vitesses avec échantillonnage irrégulier et les exports. `test_task_behavior` exécute le moteur et les enregistreurs réels avec des entrées simulées, puis vérifie les essais incomplets et la récupération après erreur. Les fixtures restent hors des chemins de l’application.
 
-`test_main_behavior` vérifie le lancement réel du menu jusqu'aux fichiers enregistrés avec le matériel simulé, l'incrémentation des runs et la sauvegarde après exception. `test_task_behavior` comprend aussi une session FastDebug complète de 164 essais, avec les rotations et les pauses.
+`test_main_behavior` vérifie le lancement réel du menu jusqu'aux fichiers enregistrés avec le matériel simulé, l'incrémentation des runs et la sauvegarde après exception. `test_task_behavior` comprend aussi une session FastDebug complète de 176 essais, avec les rotations et les pauses.

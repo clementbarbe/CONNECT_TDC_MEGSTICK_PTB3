@@ -7,7 +7,7 @@ global S
 switch S.Task
     case 'SEQ'
         ER = EventRecorder( { 'event_name' , 'onset(s)' , 'durations(s)' , 'sequence_results' } , size(EP.Data,1) );
-    case {'ADAPT_Reward','ADAPT_Punishment'}
+    case {'ADAPT','ADAPT_Reward','ADAPT_Punishment'}
         ER = EventRecorder( EP.Header , size(EP.Data,1) );
 end
 
@@ -23,7 +23,7 @@ switch S.Task
         
         RR = EventRecorder( { 'event_name' , 'onset(s)' , 'duration(s)' , 'content' } , 5000 ); % high arbitrary value : preallocation of memory
         
-    case {'ADAPT_Reward','ADAPT_Punishment'}
+    case {'ADAPT','ADAPT_Reward','ADAPT_Punishment'}
         
         RR = EventRecorder( EP.Header , 5000 );
         

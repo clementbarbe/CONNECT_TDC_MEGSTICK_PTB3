@@ -112,8 +112,7 @@ assert(isequal(S.Joystick.Center,JoystickTestIO.HoldPosition));
 assert(cursor.X==0 && cursor.Y==0 && prevX==0 && prevY==0);
 assert(JoystickTestIO.TextSize==80); % drawing settings restored
 assert(JoystickTestIO.CursorDrawCount==0); % no flash during the return/hold instruction
-assert(any(strcmp(JoystickTestIO.Messages,'Revenez au point de depart')));
-assert(any(strcmp(JoystickTestIO.Messages,'Restez aussi immobile que possible')));
+assert(isempty(JoystickTestIO.Messages)); % positioning is silent
 assert(S.Joystick.RestHistory(1).Duration>=1.49);
 assert(S.Joystick.RestHistory(1).Trial==1 && S.Joystick.RestHistory(1).Block==3);
 assert(RR.EventCount==4 && SR.SampleCount>0);

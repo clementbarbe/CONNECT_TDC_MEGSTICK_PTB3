@@ -28,7 +28,7 @@ for scenario=1:4
         'CenterH',500,'CenterV',500,'oldLevel',0);
     S=MEG.ApplyDisplayGeometry(S);
     S.xmin_ymin_xmax_ymax=[-30000 -30000 30000 30000];
-    S.Task='ADAPT_Reward'; S.Feedback=true;
+    S.Task='ADAPT';
     prevX=0; prevY=0; newX=0; newY=0;
     if scenario==3
         try, ADAPT.Task(); error('Test:ExpectedFailure','Expected simulated error.');
@@ -40,12 +40,21 @@ for scenario=1:4
     end
     result=ADAPT.Task(); t=result.Trials;
     if scenario==4
-        assert(strcmp(result.SessionStatus,'complete') && height(t)==164);
+        assert(strcmp(result.SessionStatus,'complete') && height(t)==176);
         assert(all(t.ReturnComplete) && isequal(unique(t.Block)',0:8));
         assert(all(t.Points(t.ScoringEnabled==0)==0));
-        scored=t.ScoringEnabled==1 & t.ValidTiming & t.HitTarget==1;
-        assert(any(scored) && all(t.Points(scored)==4));
-        assert(all(abs(t.AbsoluteErrorDeg(scored))<1e-6));
+        assert(all(t.ScoringEnabled==0) && all(~t.ScoreFeedbackVisible));
+        assert(all(t.Points==0) && all(strcmp(t.ScoringRule,'none')));
+        adapted=t.RotationDeg~=0 & t.ValidTiming & t.HitTarget==1;
+        assert(any(adapted) && all(abs(t.AbsoluteErrorDeg(adapted))<1e-6));
+        trace=TaskTestIO.FrameTrace;
+        blue=all(trace(:,3:5)==[0 0 255],2);
+        white=all(trace(:,3:5)==[255 255 255],2);
+        assert(any(blue) && any(white & trace(:,2)==0));
+        assert(all(trace(blue,2)==0) && all(trace(blue,6)==0));
+        assert(all(ismember(TaskTestIO.Messages,{'Trop rapide','Trop lent'})));
+        assert(any(strcmp(TaskTestIO.Messages,'Trop rapide')));
+        assert(any(strcmp(TaskTestIO.Messages,'Trop lent')));
         assert(all(diff(cell2mat(result.RR.Data(:,2)))>=-1e-9));
         continue
     end
@@ -53,7 +62,8 @@ for scenario=1:4
     if scenario==1
         assert(height(t)==5 && size(result.OutRecorder.Data,1)==5);
         assert(size(result.InRecorder.Data,1)==5);
-        assert(isequal(t.Status,{'hit';'miss';'too_fast';'too_slow';'no_response'}));
+        assert(isequal(t.Status,{'hit';'miss';'too_fast';'too_slow';'no_response'}), ...
+            'Unexpected simulated outcomes: %s',strjoin(t.Status,', '));
         assert(isequal(t.ValidTiming,[true;true;false;false;false]));
         assert(all(t.ReturnComplete) && t.ReturnRequired(5)==0);
         assert(all(isfinite(t.ReturnReactionTimeMs(1:4))));

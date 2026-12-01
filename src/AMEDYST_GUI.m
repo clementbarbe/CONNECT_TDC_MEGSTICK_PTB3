@@ -3,7 +3,7 @@ function handles = AMEDYST_GUI()
 fig = findall(0,'Type','figure','Tag',mfilename);
 if ~isempty(fig)
     handles=guidata(fig(1));
-    if isfield(handles,'MenuVersion') && handles.MenuVersion==2
+    if isfield(handles,'MenuVersion') && handles.MenuVersion==3
         [labels,~]=joystickConversionChoices();
         if isfield(handles,'JoystickProfile'), labels{end+1}=handles.JoystickProfile.Label; end
         set(handles.popup_JoystickConversion,'String',labels);
@@ -17,7 +17,7 @@ fig=figure('HandleVisibility','off','MenuBar','none','Toolbar','none', ...
     'Name','AMEDYST - Session MEG','NumberTitle','off','Units','pixels', ...
     'Position',[20 20 850 850],'Tag',mfilename,'Color',color);
 handles.AMEDYST_GUI=fig;
-handles.MenuVersion=2;
+handles.MenuVersion=3;
 subject=uipanel(fig,'Title','Participant et donnees','Units','normalized', ...
     'Position',[0.04 0.83 0.92 0.14],'BackgroundColor',color,'ForegroundColor',[0.1 0.1 0.1]);
 label(subject,[0.03 0.65 0.22 0.20],'Identifiant participant');
@@ -55,15 +55,10 @@ handles.edit_xmin_ymin_xmax_ymax=control(inputPanel,'edit',[0 0.3 0.9 0.2],num2s
 set(inputPanel,'SelectedObject',[]);
 label(panel,[0.65 0.80 0.32 0.10],'Contrebalancement');
 handles.popup_Counterbalance=control(panel,'popupmenu',[0.65 0.69 0.33 0.10],MEG.CounterbalanceLabels());
-label(panel,[0.65 0.56 0.32 0.10],'Regle de score');
-handles.popup_Scoring=control(panel,'popupmenu',[0.65 0.45 0.33 0.10],{'Reward','Punishment'});
-label(panel,[0.65 0.32 0.32 0.10],'Courbe du joystick');
+label(panel,[0.65 0.56 0.32 0.10],'Courbe du joystick');
 [labels,index]=joystickConversionChoices();
-handles.popup_JoystickConversion=control(panel,'popupmenu',[0.65 0.21 0.33 0.10],labels);
+handles.popup_JoystickConversion=control(panel,'popupmenu',[0.65 0.45 0.33 0.10],labels);
 set(handles.popup_JoystickConversion,'Value',index,'Enable','off');
-handles.checkbox_ATAPT_display_feedback=control(panel,'checkbox',[0.65 0.06 0.33 0.11],'Afficher les points');
-set(handles.checkbox_ATAPT_display_feedback,'Value',1,'TooltipString', ...
-    'Les conditions visible/sans curseur restent imposees par le contrebalancement.');
 handles.pushbutton_JoystickCurves=control(panel,'pushbutton',[0.04 0.25 0.59 0.12], ...
     'Comparer les courbes du joystick');
 set(handles.pushbutton_JoystickCurves,'Callback', ...

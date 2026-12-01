@@ -20,11 +20,9 @@ S=struct('SubjectID',id,'TimeStamp',datestr(now,'yyyy-mm-dd HH:MM:SS'), ...
 mode=get(get(handles.uipanel_OperationMode,'SelectedObject'),'Tag');
 S.OperationMode=strrep(mode,'radiobutton_','');
 S.Verbosity=~strcmp(S.OperationMode,'Acquisition');
-S.MEG=struct('Protocol','CONNECT_UP_TO_Date','ProtocolVersion',2, ...
+S.MEG=struct('Protocol','CONNECT_UP_TO_Date','ProtocolVersion',3, ...
     'SessionType','full','Counterbalance',get(handles.popup_Counterbalance,'Value'));
-if get(handles.popup_Scoring,'Value')==1, S.Task='ADAPT_Reward';
-else, S.Task='ADAPT_Punishment'; end
-S.Feedback=logical(get(handles.checkbox_ATAPT_display_feedback,'Value'));
+S.Task='ADAPT';
 S.InputMethod=strrep(get(get(handles.uipanel_CursorInput,'SelectedObject'),'Tag'),'radiobutton_','');
 S.JoystickConnection=ADAPT.JoystickConnectionSettings(handles);
 S.xmin_ymin_xmax_ymax=sscanf(get(handles.edit_xmin_ymin_xmax_ymax,'String'),'%f')';
@@ -51,8 +49,8 @@ runs=runs(~cellfun(@isempty,runs));
 last=0;
 if ~isempty(runs), last=max(cellfun(@(x)str2double(x{1}),runs)); end
 S.RunNumber=last+1;
-S.DataFileName=sprintf('%s_%s_MEG_%s_%s_session_CB%c_run%02d', ...
-    S.TimeStampFile,id,strrep(S.Task,'ADAPT_',''),S.OperationMode, ...
+S.DataFileName=sprintf('%s_%s_MEG_%s_session_CB%c_run%02d', ...
+    S.TimeStampFile,id,S.OperationMode, ...
     'A'+S.MEG.Counterbalance-1,S.RunNumber);
 S.DataFile=fullfile(S.DataPath,S.DataFileName);
 if ~isempty(dir([S.DataFile '*']))

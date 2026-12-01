@@ -1,10 +1,8 @@
 function DrawFormattedText(~,text,varargin)
 global TaskTestIO
-if contains(text,'Revenez') || contains(text,'Restez')
-    TaskTestIO.ReturnInstruction=true;
-    if TaskTestIO.Trial>0 && strcmp(TaskTestIO.Mode,'out')
-        TaskTestIO.Mode='return'; TaskTestIO.ReturnOnset=TaskTestIO.Time;
-        TaskTestIO.ReturnFrom=TaskTestIO.Input;
-    end
+if ~isfield(TaskTestIO,'Messages'), TaskTestIO.Messages={}; end
+if ~isempty(text)
+    TaskTestIO.Messages{end+1}=text;
+    TaskTestIO.HasText=true;
 end
 end

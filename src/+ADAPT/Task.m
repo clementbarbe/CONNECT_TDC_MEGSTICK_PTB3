@@ -10,7 +10,6 @@ BigCircle=ADAPT.Prepare.BigCircle();
 Cursor=ADAPT.Prepare.Cursor();
 Point=Cursor.CopyObject;
 Point.diskCurrentColor=[255 255 0];
-Score=ADAPT.Prepare.Probability();
 ringRadius=(BigCircle.diameter-BigCircle.thickness)/2;
 trials=repmat(ADAPT.EmptyTrial(),0,1);
 TaskData=struct('EP',EP,'Parameters',parameters,'TargetBigCirclePosition',ringRadius, ...
@@ -37,14 +36,18 @@ try
         if EXIT, break; end
         event=EP.Data(evt,:);
         if strcmp(event{1},'PauseTime')
-            onset=drawFrame(0,false,'Pause');
+            nextBlock=EP.Data{evt+1,4};
+            if ismember(nextBlock,[3 6]), Cross.currentColor=parameters.LongBreakColor;
+            else, Cross.currentColor=parameters.ShortBreakColor; end
+            onset=drawBreakFrame();
             ER.AddEvent([{'PauseTime',onset-StartTime,[]} event(4:end)]);
             logEvent('PauseTime',onset);
             while GetSecs-onset<event{3}
-                drawFrame(0,false,sprintf('Pause : %d s restantes',ceil(event{3}-(GetSecs-onset))));
+                drawBreakFrame();
                 [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime);
                 if EXIT, break; end
             end
+            Cross.currentColor=Cross.baseColor;
             if ~EXIT
                 nextEvent=EP.Data(evt+1,:); nextEvent{5}=0;
                 [EXIT,StopTime]=ADAPT.RecenterJoystick( ...
@@ -57,16 +60,16 @@ try
         trial.TargetDeg=event{7}; trial.ScoringEnabled=event{9};
         trial.CursorVisible=event{11}; trial.Familiarisation=event{12};
         trial.Counterbalance=S.MEG.Counterbalance;
-        trial.ScoreFeedbackVisible=logical(S.Feedback && event{9});
-        trial.ScoringRule=strrep(S.Task,'ADAPT_','');
-        trial.TrialOnsetS=drawFrame(event{6},false,'')-StartTime;
+        trial.ScoreFeedbackVisible=false;
+        trial.ScoringRule='none';
+        trial.TrialOnsetS=drawFrame(event{6},false)-StartTime;
         ER.AddEvent([{event{1},trial.TrialOnsetS,[]} event(4:end)]);
         logEvent('Jitter',StartTime+trial.TrialOnsetS);
         Common.SendParPortMessage('Jitter');
         if isfinite(previousMovementEnd), deadline=previousMovementEnd+event{8};
         else, deadline=GetSecs+event{8}; end
         while GetSecs<deadline
-            drawFrame(event{6},false,'');
+            drawFrame(event{6},false);
             [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime);
             if EXIT, break; end
         end
@@ -142,8 +145,6 @@ try
             [trial.AbsoluteErrorDeg,trial.SignedErrorDeg]=ADAPT.errorAngle( ...
                 event{7},atan2d(movement.EndpointXY(2),movement.EndpointXY(1)));
         end
-        trial.Points=ADAPT.ScoreTrial(movement.Hit,movement.ValidTiming, ...
-            trial.AbsoluteErrorDeg,event{9},parameters);
         if movement.ValidTiming
             if movement.Hit, name='Motor__TT'; else, name='Motor__TOut'; end
         else, name='Motor__TTOVER'; end
@@ -171,8 +172,8 @@ try
         initialRaw=raw;
         if strcmp(S.InputMethod,'Mouse'), initialRaw=[newX newY]; end
         options=struct('InitialRaw',initialRaw,'DrawFeedback',@drawFeedback, ...
-            'FeedbackDuration',parameters.RewardNoteDuration, ...
-            'MinimumDuration',parameters.RewardNoteDuration+parameters.PausePostMotor);
+            'FeedbackDuration',parameters.EndpointFeedbackDuration, ...
+            'MinimumDuration',parameters.EndpointFeedbackDuration+parameters.PausePostMotor);
         [EXIT,StopTime,returned]=ADAPT.RecenterJoystick( ...
             Cursor,BigCircle,Cross,ER,RR,SR,StartTime,event,options);
         trial.ReturnOnsetS=returned.Onset;
@@ -218,11 +219,17 @@ end
         time=Screen('Flip',S.PTB.wPtr);
         ADAPT.RecordSample(SR,time-StartTime,Cursor,rawAxes);
     end
-    function time=drawFrame(deviation,showCursor,message)
+    function time=drawFrame(deviation,showCursor)
         BigCircle.Draw; Cross.Draw;
         rawAxes=ADAPT.UpdateCursor(Cursor,deviation);
         if showCursor, Cursor.Draw; end
-        if ~isempty(message), DrawFormattedText(S.PTB.wPtr,message,'center','center',[255 255 255]); end
+        time=flip(rawAxes);
+    end
+    function time=drawBreakFrame()
+        % The break type comes from the block transition, not its duration:
+        % accelerated long breaks remain blue even when they last 15 s.
+        Cross.Draw;
+        rawAxes=ADAPT.UpdateCursor(Cursor,0);
         time=flip(rawAxes);
     end
     function logEvent(name,time)
@@ -236,11 +243,11 @@ end
         if trial.ValidTiming
             Point.Move(trial.EndpointXpx,trial.EndpointYpx); Point.Draw;
             text='';
-            if event{9} && S.Feedback, text=sprintf('%s%d',parameters.Puni,trial.Points); end
-        elseif strcmp(trial.Status,'too_fast'), text='Too fast';
-        elseif strcmp(trial.Status,'no_response'), text='Pas de reponse';
-        else, text='Too slow'; end
-        Score.Draw(text);
+        elseif strcmp(trial.Status,'too_fast'), text='Trop rapide';
+        else, text='Trop lent'; end
+        if ~isempty(text)
+            DrawFormattedText(S.PTB.wPtr,text,'center','center',S.Parameters.Text.Color);
+        end
     end
     function output=finish(output)
         SR.ClearEmptySamples; OutRecorder.ClearEmptySamples; InRecorder.ClearEmptySamples;

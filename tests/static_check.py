@@ -12,7 +12,11 @@ assert 'pushbutton_MEG_Run' in main and 'pushbutton_MEG_Run' in menu
 assert 'MEG.CounterbalanceLabels()' in menu
 assert not (SRC/'+MEG/RemainingFirstBreak.m').exists()
 assert 'MEG.BuildParadigm(' in planner
-assert 'ADAPT.MovementStep(' in runner and 'ADAPT.ScoreTrial(' in runner
+assert 'ADAPT.MovementStep(' in runner and 'ADAPT.ScoreTrial(' not in runner
+assert 'popup_Scoring' not in menu and 'checkbox_ATAPT_display_feedback' not in menu
+assert 'Pause : ' not in runner and 'Trop rapide' in runner and 'Trop lent' in runner
+recenter=(SRC/'+ADAPT/RecenterJoystick.m').read_text()
+assert 'DrawFormattedText' not in recenter
 assert 'ADAPT.TrajectoryMetrics(' in runner
 assert 'TaskData.Trials' not in main or 'BehaviorSummary' in main
 assert 'ADAPT.ExportBehavior(S)' in main

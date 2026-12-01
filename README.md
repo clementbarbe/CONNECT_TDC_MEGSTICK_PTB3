@@ -28,12 +28,12 @@ AMEDYST_main
 
 1. Renseigner l'identifiant du participant, l'écran et le mode d'exécution. En Acquisition, le lancement attend un trigger TTL clavier ou série PJS.
 2. Choisir **Joystick**, puis **USB HID JOY** ou **Série PJS / 651**. En série, sélectionner le port déjà connecté, conserver 57600 bauds et cliquer sur **Tester**. Dans **Calibration**, mesurer d'abord le centre avec la manette au repos (**Espace**), parcourir ensuite toute la course et valider avec **Échap**. Sélectionner le profil de réponse ; **Comparer les courbes du joystick** permet de visualiser et d'appliquer un profil linéaire ou exponentiel.
-3. Sélectionner le contrebalancement et la règle de score.
-4. Cliquer sur **Lancer la session complete** : 4 essais de familiarisation, puis 8 blocs de 48 essais. Le planning reprend `UP_TO_Date` : pauses longues de 150 s, ordres C/D actualisés et cibles agrandies. FastDebug conserve 20 essais par bloc et des pauses longues de 15 s.
+3. Sélectionner le contrebalancement. La tâche ne comporte plus de récompense en points.
+4. Cliquer sur **Lancer la session complete** : 16 essais de familiarisation, puis 8 blocs de 48 essais. Le planning reprend `UP_TO_Date` : pauses longues de 150 s, ordres C/D actualisés et cibles agrandies. FastDebug conserve 20 essais par bloc et des pauses longues de 15 s.
 
-Le menu ne comporte plus les deux lancements de phase, les montants de récompense ni le signe manuel de rotation. Les chemins sont chargés automatiquement au lancement. Les données sont sauvegardées dans `data/<SubjectID>/`, en Acquisition comme en Debug. La touche **Échap** permet d'interrompre la tâche.
+Le menu ne comporte plus les deux lancements de phase, les montants de récompense, les règles de score ni le signe manuel de rotation. Les chemins sont chargés automatiquement au lancement. Les données sont sauvegardées dans `data/<SubjectID>/`, en Acquisition comme en Debug. La touche **Échap** permet d'interrompre la tâche.
 
-Le fichier `_behavior.csv` contient une ligne par tentative : conditions, temps de réaction et de mouvement, erreurs signées et absolues, statut, points et temps de retour/stabilisation. Le `.csv` sans suffixe reste la trajectoire continue. Le dictionnaire des mesures est dans le [protocole](docs/protocole.md).
+Le fichier `_behavior.csv` contient une ligne par tentative : conditions, temps de réaction et de mouvement, erreurs signées et absolues, statut et temps de retour/stabilisation. Le `.csv` sans suffixe reste la trajectoire continue. Le dictionnaire des mesures est dans le [protocole](docs/protocole.md).
 
 ## Organisation
 
@@ -79,7 +79,3 @@ Les tests de fenêtres nécessitent un affichage MATLAB. Les tests de ports virt
 - [Branchement et configuration du joystick série PJS](docs/serial_pjs.md)
 
 La fréquence de 140 Hz et les dimensions physiques des stimuli doivent être vérifiées sur le poste expérimental ; le code utilise les rafraîchissements de l'écran et des tailles relatives à la fenêtre.
-
-## Licence
-
-Le projet est distribué sous licence [Apache-2.0](LICENSE.md). Les dépendances externes conservent leurs licences respectives.

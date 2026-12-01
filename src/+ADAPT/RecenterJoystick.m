@@ -17,8 +17,6 @@ result = struct('Onset',NaN,'MovementOnset',NaN,'Arrival',NaN, ...
     'StabilizationTime',NaN,'TotalTime',NaN,'Required',NaN, ...
     'Complete',false,'FrameStart',SR.SampleCount+1,'FrameStop',NaN, ...
     'Center',[NaN NaN]);
-oldTextSize = Screen('TextSize',S.PTB.wPtr,max(18,round(Cursor.screenY*0.035)));
-restoreText = onCleanup(@() Screen('TextSize',S.PTB.wPtr,oldTextSize)); %#ok<NASGU>
 feedbackDuration = 0;
 if isfield(options,'FeedbackDuration'), feedbackDuration=options.FeedbackDuration; end
 minimumDuration=feedbackDuration;
@@ -34,12 +32,6 @@ while true
             (isempty(state) || GetSecs-state.Onset<feedbackDuration)
         options.DrawFeedback();
     end
-    if ~isempty(state) && state.InZone
-        message = 'Restez aussi immobile que possible';
-    else
-        message = 'Revenez au point de depart';
-    end
-    DrawFormattedText(S.PTB.wPtr,message,'center',Cursor.screenY*0.80,[255 255 255]);
     Screen('DrawingFinished',S.PTB.wPtr);
     flipOnset = Screen('Flip',S.PTB.wPtr);
     initialRaw = raw;
