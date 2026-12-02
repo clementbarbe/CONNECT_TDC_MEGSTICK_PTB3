@@ -1,15 +1,22 @@
-function test_task_behavior()
+function test_task_behavior(outputMode)
+if nargin<1, outputMode='Off'; end
 %TEST_TASK_BEHAVIOR Run the real task engine against deterministic fake I/O.
 % Covers hits, misses, timing failures, no response, interrupted return and
 % an exception during acquisition. No physical display, key or port is used.
 root=setup_AMEDYST();
 previousPath=path; previousFolder=pwd;
-global S TaskTestIO prevX prevY newX newY
-previousS=S;
+global S TaskTestIO TriggerTestIO prevX prevY newX newY
+previousS=S; previousTrigger=TriggerTestIO;
 previousCursor={prevX,prevY,newX,newY};
 fixture=fullfile(root,'tests','fixtures','task_io');
-cleanup=onCleanup(@()restoreEnvironment(previousS,previousCursor,previousPath,previousFolder)); %#ok<NASGU>
+cleanup=onCleanup(@()restoreEnvironment(previousS,previousCursor,previousPath,previousFolder,previousTrigger)); %#ok<NASGU>
 addpath(fixture,'-begin'); cd(fixture);
+if ~strcmp(outputMode,'Off')
+    triggerFixture=fullfile(root,'tests','fixtures','trigger_io');
+    addpath(triggerFixture,'-begin');
+    clear OpenParPort WriteParPort CloseParPort IOPort WaitSecs
+    assert(strcmp(which('OpenParPort'),fullfile(triggerFixture,'OpenParPort.m')));
+end
 clear Screen GetMouse SetMouse GetSecs KbCheck KbName GetKeyboardIndices
 for scenario=1:4
     TaskTestIO=struct('Time',0,'Mode','wait','Trial',0,'OutOnset',0, ...
@@ -18,7 +25,7 @@ for scenario=1:4
         'EscapeDuringReturn',scenario==2,'FailDuringOut',scenario==3);
     TaskTestIO.FullSession=scenario==4;
     S=struct('InputMethod','Mouse','OperationMode','FastDebug','Verbosity',0, ...
-        'ParPort','Off','Environement','MEG');
+        'ParPort',outputMode,'Environement','MEG');
     S.MEG=struct('Counterbalance',1);
     S.Parameters=GetParameters();
     S.Joystick.Center=[0 0];
@@ -30,12 +37,15 @@ for scenario=1:4
     S.xmin_ymin_xmax_ymax=[-30000 -30000 30000 30000];
     S.Task='ADAPT';
     prevX=0; prevY=0; newX=0; newY=0;
+    if ~strcmp(outputMode,'Off'), TriggerTestIO=triggerFixtureState(); end
+    Common.PrepareParPort();
     if scenario==3
         try, ADAPT.Task(); error('Test:ExpectedFailure','Expected simulated error.');
         catch err, assert(strcmp(err.identifier,'Test:SimulatedInput')); end
         assert(strcmp(S.TaskData.SessionStatus,'error'));
         assert(height(S.TaskData.Trials)==1 && ~S.TaskData.Trials.ReturnComplete);
         assert(S.TaskData.SR.SampleCount>0);
+        Common.CloseTriggerPorts();
         continue
     end
     result=ADAPT.Task(); t=result.Trials;
@@ -56,6 +66,8 @@ for scenario=1:4
         assert(any(strcmp(TaskTestIO.Messages,'Trop rapide')));
         assert(any(strcmp(TaskTestIO.Messages,'Trop lent')));
         assert(all(diff(cell2mat(result.RR.Data(:,2)))>=-1e-9));
+        checkTriggers(result,outputMode);
+        Common.CloseTriggerPorts();
         continue
     end
     assert(strcmp(result.SessionStatus,'interrupted'));
@@ -78,16 +90,45 @@ for scenario=1:4
         assert(isfinite(t.ReturnReactionTimeMs) && isnan(t.ReturnTotalTimeMs));
         assert(size(result.OutRecorder.Data,1)==1 && size(result.InRecorder.Data,1)==1);
     end
+    checkTriggers(result,outputMode);
+    Common.CloseTriggerPorts();
 end
 disp('PASS: real task engine and recorders with simulated outcomes, returns and interruption.');
 
 end
 
-function restoreEnvironment(previousS,previousCursor,previousPath,previousFolder)
-global S prevX prevY newX newY TaskTestIO
-S=previousS;
+function restoreEnvironment(previousS,previousCursor,previousPath,previousFolder,previousTrigger)
+global S prevX prevY newX newY TaskTestIO TriggerTestIO
+Common.CloseTriggerPorts();
+S=previousS; TriggerTestIO=previousTrigger;
 [prevX,prevY,newX,newY]=previousCursor{:};
 cd(previousFolder); path(previousPath);
 clear Screen GetMouse SetMouse GetSecs KbCheck KbName GetKeyboardIndices
 TaskTestIO=[];
+clear OpenParPort WriteParPort CloseParPort IOPort WaitSecs
+clear Common.OpenCOMArduinoPort
+end
+
+function checkTriggers(result,outputMode)
+log=result.TriggerLog;
+if strcmp(outputMode,'Off')
+    assert(all(~log.Sent) && all(strcmp(log.Status,'disabled')));
+else
+    assert(all(log.Sent) && all(strcmp(log.Output,outputMode)));
+    assert(all(log.WriteCallTimeS>=log.EventTimeS-1e-9));
+end
+assert(sum(strcmp(log.Event,'SessionStart'))==1);
+if strcmp(result.SessionStatus,'complete')
+    assert(sum(strcmp(log.Event,'TrialStart'))==height(result.Trials));
+    assert(sum(strcmp(log.Event,'TrialEnd'))==height(result.Trials));
+    assert(sum(strcmp(log.Event,'TargetOn'))==height(result.Trials));
+    assert(sum(strcmp(log.Event,'BlockStart'))==9 && sum(strcmp(log.Event,'BlockEnd'))==9);
+    assert(sum(strcmp(log.Event,'ShortBreakStart'))==5 && sum(strcmp(log.Event,'LongBreakStart'))==2);
+    assert(sum(strcmp(log.Event,'SessionEnd'))==1);
+    a=log(strcmp(log.Event,'ReturnArrival'),:);
+    % Arrival pulses must be requested on entry, not 300 ms later at zeroing.
+    assert(all(a.DetectedTimeS-a.EventTimeS<0.03));
+else
+    assert(sum(strcmp(log.Event,'SessionAbort'))==1 && ~any(strcmp(log.Event,'SessionEnd')));
+end
 end

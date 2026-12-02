@@ -8,6 +8,6 @@ for obsolete in ('SaveMode','NoSave','EyelinkMode','DisplayWidthMm','pushbutton_
 assert "save(S.DataFile,'S')" in main
 assert main.index("save(S.DataFile,'S')")<main.index('ADAPT.ExportBehavior(S)')
 assert "save(fullfile(S.DataPath,'LastS.mat'),'S')" in main
-assert 'checkbox_ParPort' in menu
+assert 'popup_TriggerOutput' in menu
 assert "'pushbutton_MEG_Run'" in menu
 print('PASS: current launcher settings and recovery MAT before derived exports.')

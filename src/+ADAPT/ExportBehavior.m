@@ -22,4 +22,12 @@ headers=matlab.lang.makeValidName(data.RR.Header);
 writetable(cell2table(data.RR.Data,'VariableNames',headers), ...
     [session.DataFile '_events.tsv'],'FileType','text','Delimiter','\t');
 writetable(session.Stats.BehaviorByBlock,[session.DataFile '_summary.csv']);
+if isfield(data,'TriggerLog')
+    writetable(data.TriggerLog,[session.DataFile '_triggers.tsv'], ...
+        'FileType','text','Delimiter','\t');
+end
+if isfield(session,'TriggerCodebook')
+    writetable(session.TriggerCodebook,[session.DataFile '_trigger_codes.tsv'], ...
+        'FileType','text','Delimiter','\t');
+end
 end

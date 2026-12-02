@@ -29,9 +29,9 @@ S.xmin_ymin_xmax_ymax=sscanf(get(handles.edit_xmin_ymin_xmax_ymax,'String'),'%f'
 if strcmp(S.InputMethod,'Joystick')
     ADAPT.NormalizeJoystickAxes([0 0],[0 0],S.xmin_ymin_xmax_ymax);
 end
-S.ParPort='Off';
-if get(handles.checkbox_ParPort,'Value'), S.ParPort='Arduino'; end
-if strcmp(S.ParPort,'Arduino') && strcmp(S.InputMethod,'Joystick') && ...
+outputs={'Off','Parallel','Arduino','Both'};
+S.ParPort=outputs{get(handles.popup_TriggerOutput,'Value')};
+if ismember(S.ParPort,{'Arduino','Both'}) && strcmp(S.InputMethod,'Joystick') && ...
         strcmp(S.JoystickConnection.Transport,'SerialPJS')
     if ispc, triggerPort='COM4'; else, triggerPort='/dev/ttyACM0'; end
     if strcmpi(S.JoystickConnection.Port,triggerPort)
@@ -78,10 +78,6 @@ try
         S.Joystick.ConnectionInfo=ADAPT.JoystickDevice('open',S.JoystickConnection);
     end
     S.ParPortMessages=Common.PrepareParPort();
-    if strcmp(S.ParPort,'Arduino') && ...
-            (~isfield(S,'h_ArduinoPort') || isempty(S.h_ArduinoPort))
-        error('MEG:TriggerConnection','Le port Arduino est indisponible. Verifiez les marqueurs.');
-    end
     S.PTB=StartPTB();
     S=MEG.ApplyDisplayGeometry(S);
     try
@@ -94,8 +90,10 @@ try
     if strcmp(S.InputMethod,'Joystick')
         S.Joystick.ConnectionInfo=ADAPT.JoystickDevice('status');
     end
+    Common.CloseTriggerPorts();
     saveSession();
 catch err
+    Common.CloseTriggerPorts();
     if isfield(S,'TaskData')
         try, saveSession();
         catch saveError
@@ -125,9 +123,7 @@ end
 
 function closeDisplay()
 global S
-if isfield(S,'h_ArduinoPort')
-    try, Common.CloseCOMArduinoPort(); catch, end
-end
+Common.CloseTriggerPorts();
 if isfield(S,'PTB')
     try, sca; Priority(0); ShowCursor; catch, end
 end

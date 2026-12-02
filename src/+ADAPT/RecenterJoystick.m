@@ -21,37 +21,40 @@ feedbackDuration = 0;
 if isfield(options,'FeedbackDuration'), feedbackDuration=options.FeedbackDuration; end
 minimumDuration=feedbackDuration;
 if isfield(options,'MinimumDuration'), minimumDuration=options.MinimumDuration; end
-reportedMovement=false; reportedArrival=false; reportedZero=false;
+reportedMovement=false; reportedZero=false;
+deferStop=isfield(options,'DeferStop') && options.DeferStop;
 while true
-    [EXIT, StopTime] = Common.Interrupt(ER,RR,StartTime);
+    [EXIT, StopTime] = Common.Interrupt(ER,RR,StartTime,deferStop);
     if EXIT, break; end
     raw = ADAPT.UpdateCursor(Cursor,event{6});
     if ~isJoystick, raw=[newX newY]; end
     BigCircle.Draw; Cross.Draw;
+    visible={};
+    frameEvents={};
+    if isempty(state), frameEvents={'ReturnStart'}; end
     if isfield(options,'DrawFeedback') && ...
             (isempty(state) || GetSecs-state.Onset<feedbackDuration)
-        options.DrawFeedback();
+        visible=options.DrawFeedback();
     end
-    Screen('DrawingFinished',S.PTB.wPtr);
-    flipOnset = Screen('Flip',S.PTB.wPtr);
+    axesForRecord=raw;
+    if ~isJoystick, axesForRecord=[]; end
+    flipOnset=Common.PresentFrame(SR,RR,Cursor,axesForRecord,StartTime,event,frameEvents,visible);
     initialRaw = raw;
     if isfield(options,'InitialRaw'), initialRaw=options.InitialRaw; end
     wasComplete = ~isempty(state) && state.Complete;
+    wasInZone = ~isempty(state) && state.InZone;
     state = ADAPT.ReturnStep(state,raw,flipOnset,limits,rest,referenceCenter,initialRaw);
-    axesForRecord = raw;
-    if ~isJoystick, axesForRecord=[]; end
-    ADAPT.RecordSample(SR,flipOnset-StartTime,Cursor,axesForRecord);
     if isnan(result.Onset)
         result.Onset=state.Onset-StartTime;
-        logEvent('JoystickReturn',state.Onset,[]);
     end
     if isfinite(state.MovementOnset) && ~reportedMovement
-        logEvent('JoystickReturnMovement',state.MovementOnset,[]);
+        logEvent('ReturnMovementStart',state.MovementOnset,[]);
         reportedMovement=true;
     end
-    if state.Complete && ~reportedArrival
-        logEvent('JoystickReturnArrival',state.Arrival,[]);
-        reportedArrival=true;
+    if state.InZone && ~wasInZone
+        logEvent('ReturnArrival',flipOnset,[]);
+    elseif ~state.InZone && wasInZone
+        logEvent('ReturnZoneExit',flipOnset,[]);
     end
     if state.Complete && ~wasComplete
         if isJoystick
@@ -63,7 +66,7 @@ while true
             newX=0; newY=0;
         end
         prevX=newX; prevY=newY; Cursor.Move(0,0);
-        logEvent('JoystickZero',state.StableAt,0);
+        logEvent('Recentered',state.StableAt,0);
         reportedZero=true;
         entry=struct('Block',event{4},'Trial',event{5}, ...
             'Onset',result.Onset,'Duration',state.StableAt-state.Onset, ...
@@ -89,6 +92,6 @@ if ~state.Required
     result.MovementOnset=NaN; result.ReactionTime=NaN; result.TravelTime=NaN;
 end
     function logEvent(name,time,duration)
-        RR.AddEvent([{[name '__' event{1}],time-StartTime,duration} event(4:end)]);
+        Common.RecordEvent(RR,name,time,StartTime,event,duration);
     end
 end

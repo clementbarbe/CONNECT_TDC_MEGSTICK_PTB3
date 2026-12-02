@@ -15,7 +15,8 @@ trials=repmat(ADAPT.EmptyTrial(),0,1);
 TaskData=struct('EP',EP,'Parameters',parameters,'TargetBigCirclePosition',ringRadius, ...
     'SessionStatus','interrupted','SchemaVersion',2);
 StartTime=[]; StopTime=[]; EXIT=false; previousMovementEnd=NaN;
-activeTrial=false; event=[];
+activeTrial=false; trialActive=false; blockActive=false; targetPending=false; event=[];
+if isfield(S,'TriggerVisualState'), S=rmfield(S,'TriggerVisualState'); end
 try
     if strcmp(S.InputMethod,'Joystick')
         [newX,newY]=ADAPT.QueryJoystickData(Cursor.screenX,Cursor.screenY);
@@ -26,32 +27,36 @@ try
     prevX=newX; prevY=newY; Cursor.Move(newX,newY);
     Cross.Draw; Screen('Flip',S.PTB.wPtr);
     StartTime=Common.StartTimeEvent();
-    Common.SendParPortMessage('Task');
+    Common.RecordEvent(RR,'SessionStart',StartTime,StartTime,[]);
     % Trial zero identifies positioning before the first experimental attempt.
     first=find(cellfun(@(x)~isempty(x),EP.Data(:,5)),1);
     event=EP.Data(first,:); event{5}=0;
     [EXIT,StopTime,TaskData.InitialRecenter]=ADAPT.RecenterJoystick( ...
-        Cursor,BigCircle,Cross,ER,RR,SR,StartTime,event);
+        Cursor,BigCircle,Cross,ER,RR,SR,StartTime,event,struct('DeferStop',true));
     for evt=2:size(EP.Data,1)-1
         if EXIT, break; end
         event=EP.Data(evt,:);
         if strcmp(event{1},'PauseTime')
-            nextBlock=EP.Data{evt+1,4};
-            if ismember(nextBlock,[3 6]), Cross.currentColor=parameters.LongBreakColor;
-            else, Cross.currentColor=parameters.ShortBreakColor; end
-            onset=drawBreakFrame();
+            nextEvent=EP.Data(evt+1,:); nextBlock=nextEvent{4};
+            event(4:end)=nextEvent(4:end); event{5}=0; event{7}=NaN;
+            if ismember(nextBlock,[3 6])
+                Cross.currentColor=parameters.LongBreakColor; breakName='LongBreakStart';
+            else
+                Cross.currentColor=parameters.ShortBreakColor; breakName='ShortBreakStart';
+            end
+            onset=drawBreakFrame({breakName});
             ER.AddEvent([{'PauseTime',onset-StartTime,[]} event(4:end)]);
-            logEvent('PauseTime',onset);
             while GetSecs-onset<event{3}
                 drawBreakFrame();
-                [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime);
+                [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime,true);
                 if EXIT, break; end
             end
+            logEvent('BreakEnd',GetSecs);
             Cross.currentColor=Cross.baseColor;
             if ~EXIT
                 nextEvent=EP.Data(evt+1,:); nextEvent{5}=0;
                 [EXIT,StopTime]=ADAPT.RecenterJoystick( ...
-                    Cursor,BigCircle,Cross,ER,RR,SR,StartTime,nextEvent);
+                    Cursor,BigCircle,Cross,ER,RR,SR,StartTime,nextEvent,struct('DeferStop',true));
             end
             continue
         end
@@ -62,50 +67,52 @@ try
         trial.Counterbalance=S.MEG.Counterbalance;
         trial.ScoreFeedbackVisible=false;
         trial.ScoringRule='none';
-        trial.TrialOnsetS=drawFrame(event{6},false)-StartTime;
+        events={'TrialStart'};
+        if ~blockActive, events=[{'BlockStart'} events]; end
+        blockActive=true; trialActive=true;
+        trial.TrialOnsetS=drawFrame(event{6},false,events)-StartTime;
         ER.AddEvent([{event{1},trial.TrialOnsetS,[]} event(4:end)]);
-        logEvent('Jitter',StartTime+trial.TrialOnsetS);
-        Common.SendParPortMessage('Jitter');
         if isfinite(previousMovementEnd), deadline=previousMovementEnd+event{8};
-        else, deadline=GetSecs+event{8}; end
+        else, deadline=StartTime+trial.TrialOnsetS+event{8}; end
         while GetSecs<deadline
             drawFrame(event{6},false);
-            [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime);
+            [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime,true);
             if EXIT, break; end
         end
         if EXIT, break; end
         Center.Move(0,0);
         holdStart=NaN;
-        onset=GetSecs; logEvent('CenterHoldStart',onset);
-        Common.SendParPortMessage('GoBack__Start');
+        firstHoldFrame=true;
         while true
             BigCircle.Draw; Cross.Draw; Center.Draw;
             raw=ADAPT.UpdateCursor(Cursor,event{6});
             Cursor.Draw;
-            onset=flip(raw);
+            events={};
+            if firstHoldFrame, events={'CenterHoldStart'}; firstHoldFrame=false; end
+            onset=flip(raw,events,{'Center','Cursor'});
             if ADAPT.IsInside(Cursor,Center)
                 if isnan(holdStart), holdStart=onset; end
                 if onset-holdStart>=parameters.TimeSpentOnTargetToValidate, break; end
             else, holdStart=NaN; end
-            [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime);
+            [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime,true);
             if EXIT, break; end
         end
         if EXIT, break; end
         logEvent('CenterHoldValidated',onset);
-        Common.SendParPortMessage('GoBack__TT');
         Target.Move(ringRadius,event{7});
         Target.frameCurrentColor=Target.frameBaseColor;
         BigCircle.Draw; Cross.Draw; Target.Draw; Center.Draw;
         raw=ADAPT.UpdateCursor(Cursor,event{6});
-        onset=flip(raw);
+        Cursor.Draw;
+        targetPending=true;
+        onset=flip(raw,{}, {'Center','Cursor','Target'});
+        targetPending=false;
         trial.TargetOnsetS=onset-StartTime;
         trial.FrameStart=SR.SampleCount;
         if isfinite(previousMovementEnd)
             trial.ActualIntertrialIntervalS=onset-previousMovementEnd;
         end
         trials(end+1,1)=trial; activeTrial=true;
-        logEvent('Motor__Start',onset);
-        Common.SendParPortMessage('Motor__Start');
         movement=ADAPT.NewMovement(onset);
         geometry=struct('CenterExitRadius',(Center.diameter+Cursor.diameter)/2, ...
             'RingRadius',ringRadius,'TargetXY',ringRadius*[cosd(event{7}) sind(event{7})], ...
@@ -113,20 +120,21 @@ try
         while ~movement.Finished
             previousXY=[Cursor.X Cursor.Y];
             BigCircle.Draw; Cross.Draw; Target.Draw;
-            if isnan(movement.DepartureTime), Center.Draw; end
+            visible={'Target'};
+            if isnan(movement.DepartureTime), Center.Draw; visible{end+1}='Center'; end
             raw=ADAPT.UpdateCursor(Cursor,event{6});
             if Cursor.R<ringRadius && (event{11} || isnan(movement.DepartureTime))
                 Cursor.Draw;
+                visible{end+1}='Cursor';
             end
-            time=flip(raw);
+            time=flip(raw,{},visible);
             wasStarted=isfinite(movement.DepartureTime);
             movement=ADAPT.MovementStep(movement,previousXY,[Cursor.X Cursor.Y],time,geometry,parameters);
             if ~wasStarted && isfinite(movement.DepartureTime)
                 trial.FrameMovement=SR.SampleCount;
-                logEvent('Motor__RT',movement.DepartureTime);
-                Common.SendParPortMessage('Motor__RT');
+                logEvent('MovementStart',movement.DepartureTime);
             end
-            [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime);
+            [EXIT,StopTime]=Common.Interrupt(ER,RR,StartTime,true);
             if EXIT, break; end
         end
         trial.MovementOnsetS=movement.DepartureTime-StartTime;
@@ -145,14 +153,20 @@ try
             [trial.AbsoluteErrorDeg,trial.SignedErrorDeg]=ADAPT.errorAngle( ...
                 event{7},atan2d(movement.EndpointXY(2),movement.EndpointXY(1)));
         end
-        if movement.ValidTiming
-            if movement.Hit, name='Motor__TT'; else, name='Motor__TOut'; end
-        else, name='Motor__TTOVER'; end
+        if strcmp(movement.EndpointMethod,'target_entry')
+            logEvent('TargetEntry',movement.EndTime);
+        elseif strcmp(movement.EndpointMethod,'ring_crossing')
+            logEvent('RingCrossing',movement.EndTime);
+        end
+        if isfinite(movement.DepartureTime), logEvent('MovementEnd',movement.EndTime); end
+        switch movement.Status
+            case 'hit', name='Hit';
+            case 'miss', name='Miss';
+            case 'too_fast', name='TooFast';
+            case 'too_slow', name='TooSlow';
+            case 'no_response', name='NoResponse';
+        end
         logEvent(name,movement.EndTime);
-        if ~movement.ValidTiming, trigger='Motor__TO';
-        elseif movement.Hit, trigger='Motor__TT';
-        else, trigger='Motor__TOut'; end
-        Common.SendParPortMessage(trigger);
         previousMovementEnd=movement.EndTime;
         if isfinite(movement.DepartureTime) && all(isfinite(movement.EndpointXY))
             segment=SR.Data(trial.FrameStart:trial.FrameStop,1:3);
@@ -173,7 +187,8 @@ try
         if strcmp(S.InputMethod,'Mouse'), initialRaw=[newX newY]; end
         options=struct('InitialRaw',initialRaw,'DrawFeedback',@drawFeedback, ...
             'FeedbackDuration',parameters.EndpointFeedbackDuration, ...
-            'MinimumDuration',parameters.EndpointFeedbackDuration+parameters.PausePostMotor);
+            'MinimumDuration',parameters.EndpointFeedbackDuration+parameters.PausePostMotor, ...
+            'DeferStop',true);
         [EXIT,StopTime,returned]=ADAPT.RecenterJoystick( ...
             Cursor,BigCircle,Cross,ER,RR,SR,StartTime,event,options);
         trial.ReturnOnsetS=returned.Onset;
@@ -192,19 +207,53 @@ try
             trial.ReturnReactionTimeMs trial.ReturnTravelTimeMs ...
             trial.ReturnStabilizationTimeMs trial.ReturnTotalTimeMs ...
             trial.ReturnRequired trial.ReturnComplete]);
+        if ~EXIT
+            logEvent('TrialEnd',GetSecs); trialActive=false;
+            nextEvent=EP.Data(evt+1,:);
+            if strcmp(nextEvent{1},'StopTime') || strcmp(nextEvent{1},'PauseTime') || ...
+                    nextEvent{4}~=event{4}
+                logEvent('BlockEnd',GetSecs); blockActive=false;
+            end
+        end
     end
-    if ~EXIT
-        StopTime=GetSecs;
-        ER.AddStopTime('StopTime',StopTime-StartTime);
-        RR.AddStopTime('StopTime',StopTime-StartTime);
+    if EXIT
+        TaskData.AbortRequestedAtS=StopTime-StartTime;
+        if trialActive, logEvent('TrialAbort',StopTime); trialActive=false; end
+        if blockActive, logEvent('BlockEnd',StopTime); blockActive=false; end
+        Common.RecordEvent(RR,'SessionAbort',StopTime,StartTime,[]);
+    else
+        Common.RecordEvent(RR,'SessionEnd',GetSecs,StartTime,[]);
         TaskData.SessionStatus='complete';
     end
+    StopTime=GetSecs;
+    ER.AddStopTime('StopTime',StopTime-StartTime);
+    RR.AddStopTime('StopTime',StopTime-StartTime);
     TaskData=finish(TaskData);
 catch err
-    if activeTrial, trials(end)=trial; end
+    if targetPending && isfield(S,'LastPresentedFrame')
+        frame=S.LastPresentedFrame;
+        if isequal(frame.Trial,event{5}) && isequal(frame.Block,event{4}) && ...
+                any(strcmp(frame.Visible,'Target'))
+            trial.TargetOnsetS=frame.Time-StartTime;
+            trial.FrameStart=frame.SampleIndex; trial.FrameStop=SR.SampleCount;
+            trials(end+1,1)=trial;
+        end
+    end
+    if activeTrial
+        if isnan(trial.FrameStop), trial.FrameStop=SR.SampleCount; end
+        trials(end)=trial;
+    end
     TaskData.SessionStatus='error';
     TaskData.ErrorIdentifier=err.identifier; TaskData.ErrorMessage=err.message;
     if ~isempty(StartTime)
+        failureTime=GetSecs;
+        try
+            if trialActive, logEvent('TrialError',failureTime); end
+            if blockActive, logEvent('BlockEnd',failureTime); end
+            Common.RecordEvent(RR,'SessionError',failureTime,StartTime,[]);
+        catch triggerError
+            warning('MEG:ErrorTrigger','%s',triggerError.message);
+        end
         StopTime=GetSecs;
         ER.AddStopTime('StopTime',StopTime-StartTime);
         RR.AddStopTime('StopTime',StopTime-StartTime);
@@ -214,44 +263,52 @@ catch err
     rethrow(err);
 end
 
-    function time=flip(rawAxes)
-        Screen('DrawingFinished',S.PTB.wPtr);
-        time=Screen('Flip',S.PTB.wPtr);
-        ADAPT.RecordSample(SR,time-StartTime,Cursor,rawAxes);
+    function time=flip(rawAxes,events,visible)
+        time=Common.PresentFrame(SR,RR,Cursor,rawAxes,StartTime,event,events,visible);
     end
-    function time=drawFrame(deviation,showCursor)
+    function time=drawFrame(deviation,showCursor,events)
+        if nargin<3, events={}; end
         BigCircle.Draw; Cross.Draw;
         rawAxes=ADAPT.UpdateCursor(Cursor,deviation);
-        if showCursor, Cursor.Draw; end
-        time=flip(rawAxes);
+        visible={};
+        if showCursor, Cursor.Draw; visible={'Cursor'}; end
+        time=flip(rawAxes,events,visible);
     end
-    function time=drawBreakFrame()
+    function time=drawBreakFrame(events)
+        if nargin<1, events={}; end
         % The break type comes from the block transition, not its duration:
         % accelerated long breaks remain blue even when they last 15 s.
         Cross.Draw;
         rawAxes=ADAPT.UpdateCursor(Cursor,0);
-        time=flip(rawAxes);
+        time=flip(rawAxes,events,{});
     end
     function logEvent(name,time)
-        RR.AddEvent([{[name '__' event{1}],time-StartTime,[]} event(4:end)]);
+        Common.RecordEvent(RR,name,time,StartTime,event);
     end
-    function drawFeedback()
+    function visible=drawFeedback()
+        visible={'Target'};
         if trial.ValidTiming && trial.HitTarget
             Target.frameCurrentColor=[0 255 0];
         else, Target.frameCurrentColor=[255 0 0]; end
         Target.Draw;
         if trial.ValidTiming
             Point.Move(trial.EndpointXpx,trial.EndpointYpx); Point.Draw;
+            visible{end+1}='Endpoint';
             text='';
         elseif strcmp(trial.Status,'too_fast'), text='Trop rapide';
         else, text='Trop lent'; end
         if ~isempty(text)
             DrawFormattedText(S.PTB.wPtr,text,'center','center',S.Parameters.Text.Color);
+            visible{end+1}='SpeedFeedback';
         end
     end
     function output=finish(output)
         SR.ClearEmptySamples; OutRecorder.ClearEmptySamples; InRecorder.ClearEmptySamples;
         ER.ClearEmptyEvents; RR.ClearEmptyEvents;
+        % Physical writes stay in emission order in TriggerLog; event times
+        % include interpolated crossings and are sorted for software durations.
+        [~,order]=sort(cell2mat(RR.Data(:,2)));
+        RR.Data=RR.Data(order,:);
         ER.ComputeDurations; RR.ComputeDurations; ER.MakeBlocks;
         try
             KL.GetQueue; KL.Stop; KL.ClearEmptyEvents;
@@ -267,6 +324,7 @@ end
         output.OutRecorder=OutRecorder; output.InRecorder=InRecorder;
         output.Trials=struct2table(trials,'AsArray',true);
         output.StartTime=StartTime; output.StopTime=StopTime;
+        if isfield(S,'TriggerLog'), output.TriggerLog=struct2table(S.TriggerLog,'AsArray',true); end
     end
     function stopLogger()
         try, KL.Stop; catch, end

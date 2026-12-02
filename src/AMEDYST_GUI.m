@@ -3,7 +3,7 @@ function handles = AMEDYST_GUI()
 fig = findall(0,'Type','figure','Tag',mfilename);
 if ~isempty(fig)
     handles=guidata(fig(1));
-    if isfield(handles,'MenuVersion') && handles.MenuVersion==3
+    if isfield(handles,'MenuVersion') && handles.MenuVersion==4
         [labels,~]=joystickConversionChoices();
         if isfield(handles,'JoystickProfile'), labels{end+1}=handles.JoystickProfile.Label; end
         set(handles.popup_JoystickConversion,'String',labels);
@@ -17,7 +17,7 @@ fig=figure('HandleVisibility','off','MenuBar','none','Toolbar','none', ...
     'Name','AMEDYST - Session MEG','NumberTitle','off','Units','pixels', ...
     'Position',[20 20 850 850],'Tag',mfilename,'Color',color);
 handles.AMEDYST_GUI=fig;
-handles.MenuVersion=3;
+handles.MenuVersion=4;
 subject=uipanel(fig,'Title','Participant et donnees','Units','normalized', ...
     'Position',[0.04 0.83 0.92 0.14],'BackgroundColor',color,'ForegroundColor',[0.1 0.1 0.1]);
 label(subject,[0.03 0.65 0.22 0.20],'Identifiant participant');
@@ -36,8 +36,9 @@ handles.checkbox_WindowedScreen=control(displayPanel,'checkbox', ...
 label(displayPanel,[0.34 0.60 0.20 0.24],'Ecran');
 handles.listbox_Screens=control(displayPanel,'popupmenu',[0.34 0.17 0.20 0.35],{'0'});
 populateScreens(handles.listbox_Screens,[]);
-handles.checkbox_ParPort=control(displayPanel,'checkbox', ...
-    [0.59 0.18 0.38 0.46],'Marqueurs COM/Arduino');
+label(displayPanel,[0.59 0.60 0.38 0.24],'Sortie des triggers EEG / MEG');
+handles.popup_TriggerOutput=control(displayPanel,'popupmenu', ...
+    [0.59 0.17 0.38 0.35],{'Desactives','Port parallele','COM / Arduino','Parallele + Arduino'});
 handles.uipanel_Task_ADAPT=uipanel(fig,'Title','Session complete : familiarisation et blocs 1 a 8', ...
     'Units','normalized','Position',[0.04 0.18 0.92 0.49],'BackgroundColor',color,'ForegroundColor',[0.1 0.1 0.1]);
 panel=handles.uipanel_Task_ADAPT;

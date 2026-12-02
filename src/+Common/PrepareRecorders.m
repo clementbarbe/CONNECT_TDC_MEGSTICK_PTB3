@@ -25,7 +25,7 @@ switch S.Task
         
     case {'ADAPT','ADAPT_Reward','ADAPT_Punishment'}
         
-        RR = EventRecorder( EP.Header , 5000 );
+        RR = EventRecorder(EP.Header,max(5000,32*size(EP.Data,1)));
         
         metadata = {'Block','Trial','RequestedIntervalS','RotationDeg','ScoringEnabled','TargetDeg'};
         OutRecorder = SampleRecorder([metadata {'FrameStart','FrameStop', ...

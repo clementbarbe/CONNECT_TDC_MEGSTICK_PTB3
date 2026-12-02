@@ -116,10 +116,10 @@ assert(isempty(JoystickTestIO.Messages)); % positioning is silent
 assert(S.Joystick.RestHistory(1).Duration>=1.49);
 assert(S.Joystick.RestHistory(1).Trial==1 && S.Joystick.RestHistory(1).Block==3);
 assert(RR.EventCount==4 && SR.SampleCount>0);
-assert(strcmp(RR.Data{1,1},'JoystickReturn__Deviation'));
-assert(strcmp(RR.Data{2,1},'JoystickReturnMovement__Deviation'));
-assert(strcmp(RR.Data{3,1},'JoystickReturnArrival__Deviation'));
-assert(strcmp(RR.Data{4,1},'JoystickZero__Deviation'));
+assert(strcmp(RR.Data{1,1},'ReturnStart__Deviation'));
+assert(strcmp(RR.Data{2,1},'ReturnMovementStart__Deviation'));
+assert(strcmp(RR.Data{3,1},'ReturnArrival__Deviation'));
+assert(strcmp(RR.Data{4,1},'Recentered__Deviation'));
 ADAPT.UpdateCursor(cursor,30);
 assert(cursor.X==0 && cursor.Y==0); % no false increment after resetting zero
 

@@ -10,6 +10,7 @@ addpath('tests')
 test_project_paths
 test_protocol
 test_behavior
+test_triggers
 test_task_behavior
 test_main_behavior
 test_joystick
@@ -59,3 +60,7 @@ Ces contrôles portent sur l'organisation du code, les paramètres du protocole,
 `test_behavior` vérifie les seuils de durée, les franchissements, l’absence de réponse, les écarts circulaires, les règles de score, les phases du retour, les vitesses avec échantillonnage irrégulier et les exports. `test_task_behavior` exécute le moteur et les enregistreurs réels avec des entrées simulées, puis vérifie les essais incomplets et la récupération après erreur. Les fixtures restent hors des chemins de l’application.
 
 `test_main_behavior` vérifie le lancement réel du menu jusqu'aux fichiers enregistrés avec le matériel simulé, l'incrémentation des runs et la sauvegarde après exception. `test_task_behavior` comprend aussi une session FastDebug complète de 176 essais, avec les rotations et les pauses.
+
+## Sorties de triggers simulées
+
+`test_triggers` teste les sorties parallèle, Arduino et double, la table de codes, les durées, le niveau zéro entre deux impulsions et les erreurs. Aucun matériel n’est ouvert : les fonctions de port sont remplacées par les fixtures des tests. `test_task_behavior('Parallel')` exécute aussi la session complète simulée avec les impulsions actives, et `test_main_behavior('Parallel')` vérifie les exports `_triggers.tsv` et `_trigger_codes.tsv` et la fermeture sur erreur. La correspondance avec le signal EEG réel doit être vérifiée sur le poste expérimental.

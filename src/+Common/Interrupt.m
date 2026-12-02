@@ -1,5 +1,6 @@
-function [ EXIT, StopTime ] = Interrupt( ER, RR, StartTime )
+function [ EXIT, StopTime ] = Interrupt( ER, RR, StartTime, deferStop )
 global S
+if nargin<4, deferStop=false; end
 
 % Fetch keys
 [keyIsDown, ~, keyCode] = KbCheck;
@@ -11,7 +12,7 @@ if keyIsDown && any(keyCode(S.Parameters.Keybinds.Stop_Escape_ASCII))
     % Stop time
     StopTime = GetSecs;
 
-    if nargin>0
+    if nargin>0 && ~deferStop
         % Record StopTime
         ER.AddStopTime( 'StopTime', StopTime - StartTime );
         RR.AddStopTime( 'StopTime', StopTime - StartTime );
