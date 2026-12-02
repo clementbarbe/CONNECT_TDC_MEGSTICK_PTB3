@@ -1,11 +1,13 @@
-function prevCenter = Move( self, newCenter )
+function prevCenter = Move(self, newCenter)
+    % MOVE Change le centre de l'image et renvoie le précédent.
 
-prevCenter = self.center;
+    prevCenter = self.center;
 
-assert( all(isnumeric(newCenter)) && all(size(newCenter)==[1 2]) , 'newCenter must be 1x2 numeric vector such as [X-center-PTB, Y-center-PTB]' )
+    assert(all(isnumeric(newCenter)) && all(size(newCenter) == [1 2]), ...
+        'newCenter must be 1x2 numeric vector such as [X-center-PTB, Y-center-PTB]')
 
-self.center = newCenter;
+    self.center = newCenter;
 
-self.GenerateRect;
+    self.GenerateRect;
 
 end % function

@@ -1,20 +1,22 @@
-function [ reward ] = Reward
-global S
+function [reward] = Reward
+    % REWARD Prépare l'ancienne image de récompense.
 
-ratio = S.Parameters.ADAPT.Reward.ScreenRatio;
-color = S.Parameters.ADAPT.Reward.NoRewardColor;
+    global S
 
-filename = fullfile(setup_AMEDYST(),'assets','images','50centsEURO.png');
+    ratio = S.Parameters.ADAPT.Reward.ScreenRatio;
+    color = S.Parameters.ADAPT.Reward.NoRewardColor;
 
-reward = Image(filename, [], [], color);
-reward.map = 0; % no need for these pictures
+    filename = fullfile(setup_AMEDYST(), 'assets', 'images', '50centsEURO.png');
 
-reward.LinkToWindowPtr(S.PTB.wPtr);
-reward.MakeTexture;
+    reward = Image(filename, [], [], color);
+    reward.map = 0; % no need for these pictures
 
-reward.Move( [S.PTB.CenterH S.PTB.CenterV] );
-reward.Rescale( (ratio*S.PTB.wRect(4)) / reward.baseRect(4) );
+    reward.LinkToWindowPtr(S.PTB.wPtr);
+    reward.MakeTexture;
 
-reward.AssertReady % just to check
+    reward.Move([S.PTB.CenterH S.PTB.CenterV]);
+    reward.Rescale((ratio * S.PTB.wRect(4)) / reward.baseRect(4));
+
+    reward.AssertReady % just to check
 
 end % function

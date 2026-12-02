@@ -1,11 +1,7 @@
-function note = getNote( angle, anglesReference, notesReference)
-%GETNOT Summary of this function goes here
-%   Detailed explanation goes here
+function note = getNote(angle, anglesReference, notesReference)
+    % GETNOTE Associe une note à l'intervalle angulaire contenant la valeur.
 
-index = discretize(angle, anglesReference);
-note  = notesReference(index);
-
-
+    index = discretize(angle, anglesReference);
+    note  = notesReference(index);
 
 end
-

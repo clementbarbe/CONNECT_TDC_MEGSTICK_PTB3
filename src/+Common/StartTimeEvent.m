@@ -1,17 +1,19 @@
 function StartTime = StartTimeEvent
-global S
+    % STARTTIMEEVENT Attend la synchronisation et renvoie l'origine temporelle du run.
 
-switch S.OperationMode
-    case 'Acquisition'
-        HideCursor(S.ScreenID)
-    case 'FastDebug'
-        % HideCursor(S.ScreenID)
-    case 'RealisticDebug'
-        HideCursor(S.ScreenID)
-    otherwise
-end
+    global S
 
-% Synchronization
-StartTime = WaitForTTL;
+    switch S.OperationMode
+        case 'Acquisition'
+            HideCursor(S.ScreenID)
+        case 'FastDebug'
+            % HideCursor(S.ScreenID)
+        case 'RealisticDebug'
+            HideCursor(S.ScreenID)
+        otherwise
+    end
+
+    % Synchronization
+    StartTime = WaitForTTL;
 
 end % function

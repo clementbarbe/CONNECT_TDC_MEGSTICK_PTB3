@@ -1,22 +1,24 @@
-function [ timer ] = RushTimer( Parameters )
-global S
+function [timer] = RushTimer(Parameters)
+    % RUSHTIMER Prépare l'ancien indicateur de temps restant.
 
-min    = 0;
-max    = Parameters.TrialMaxDuration;
-width  = S.PTB.wRect(3);
-height = S.PTB.wRect(4);
-ratio  = S.Parameters.ADAPT.Timer.ScreenRation;
+    global S
 
-timer = RushTimer(...
-    min,...
-    max,...
-    width,...
-    height,...
-    ratio...
-    );
+    min    = 0;
+    max    = Parameters.TrialMaxDuration;
+    width  = S.PTB.wRect(3);
+    height = S.PTB.wRect(4);
+    ratio  = S.Parameters.ADAPT.Timer.ScreenRation;
 
-timer.LinkToWindowPtr( S.PTB.wPtr )
+    timer = RushTimer( ...
+        min, ...
+        max, ...
+        width, ...
+        height, ...
+        ratio ...
+        );
 
-timer.AssertReady % just to check
+    timer.LinkToWindowPtr(S.PTB.wPtr)
+
+    timer.AssertReady % just to check
 
 end % function

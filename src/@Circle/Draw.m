@@ -1,15 +1,16 @@
-function Draw( obj )
+function Draw(obj)
+    % DRAW Dessine le cercle, son fond et sa valeur selon les options actives.
 
-obj.AssertReady
+    obj.AssertReady
 
-if obj.filled
-    obj.DrawDisk
-end
+    if obj.filled
+        obj.DrawDisk
+    end
 
-if obj.valued
-    obj.DrawValue
-end
+    if obj.valued
+        obj.DrawValue
+    end
 
-obj.DrawFrame
+    obj.DrawFrame
 
 end % function

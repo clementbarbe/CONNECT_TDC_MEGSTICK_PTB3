@@ -1,21 +1,23 @@
-function Draw( self , value )
+function Draw(self, value)
+    % DRAW Met à jour et dessine la jauge pour la valeur fournie.
 
-self.valueCurrent = value;
+    self.valueCurrent = value;
 
-%% Scale the value
+    %% Scale the value
 
-self.ratioCurrent = ( value - self.valueMin ) / ( self.valueMax - self.valueMin );
+    self.ratioCurrent = (value - self.valueMin) / (self.valueMax - self.valueMin);
 
-%% Get the color
+    %% Get the color
 
-self.colorCurrent = self.colorScale( round(255 * self.ratioCurrent) + 1 ,:);
+    self.colorCurrent = self.colorScale(round(255 * self.ratioCurrent) + 1, :);
 
-%% Generate the rect
+    %% Generate the rect
 
-self.rectCurrent = AlignRect ( [0 0 self.screenX*self.ratioCurrent self.screenY*self.heightRatio] , self.rectBase , 'left' , 'bottom' );
+    self.rectCurrent = AlignRect ([0 0 self.screenX * self.ratioCurrent self.screenY * self.heightRatio], ...
+        self.rectBase, 'left', 'bottom');
 
-%% Draw
+    %% Draw
 
-Screen( 'FillRect' , self.wPtr , self.colorCurrent , self.rectCurrent);
+    Screen('FillRect', self.wPtr, self.colorCurrent, self.rectCurrent);
 
 end % end

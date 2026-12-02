@@ -1,18 +1,20 @@
-function [ Cross ] = PrepareFixationCross
-global S
+function [Cross] = PrepareFixationCross
+    % PREPAREFIXATIONCROSS Prépare la croix de fixation de la tâche de séquences.
 
-dim   = round(S.PTB.wRect(end)*S.Parameters.SEQ.FixationCross.ScreenRatio);
-width = round(dim * S.Parameters.SEQ.FixationCross.lineWidthRatio);
-color = S.Parameters.SEQ.FixationCross.Color;
+    global S
 
-Cross = FixationCross(...
-    dim   ,...                       % dimension in pixels
-    width ,...                       % width     in pixels
-    color ,...                       % color     [R G B] 0-255
-    [S.PTB.CenterH S.PTB.CenterV] ); % center    in pixels
+    dim   = round(S.PTB.wRect(end) * S.Parameters.SEQ.FixationCross.ScreenRatio);
+    width = round(dim * S.Parameters.SEQ.FixationCross.lineWidthRatio);
+    color = S.Parameters.SEQ.FixationCross.Color;
 
-Cross.LinkToWindowPtr( S.PTB.wPtr )
+    Cross = FixationCross( ...
+        dim, ...                       % dimension in pixels
+        width, ...                       % width     in pixels
+        color, ...                       % color     [R G B] 0-255
+        [S.PTB.CenterH S.PTB.CenterV]); % center    in pixels
 
-Cross.AssertReady % just to check
+    Cross.LinkToWindowPtr(S.PTB.wPtr)
+
+    Cross.AssertReady % just to check
 
 end % function

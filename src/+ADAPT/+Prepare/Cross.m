@@ -1,18 +1,20 @@
-function [ cross ] = Cross
-global S
+function [cross] = Cross
+    % CROSS Prépare la croix de fixation.
 
-dim   = round(S.PTB.wRect(4)*S.Parameters.ADAPT.Cross.ScreenRatio);
-width = round(dim * S.Parameters.ADAPT.Cross.lineWidthRatio);
-color = S.Parameters.ADAPT.Cross.Color;
+    global S
 
-cross = FixationCross(...
-    dim   ,...                       % dimension in pixels
-    width ,...                       % width     in pixels
-    color ,...                       % color     [R G B] 0-255
-    [S.PTB.CenterH S.PTB.CenterV] ); % center    in pixels
+    dim   = round(S.PTB.wRect(4) * S.Parameters.ADAPT.Cross.ScreenRatio);
+    width = round(dim * S.Parameters.ADAPT.Cross.lineWidthRatio);
+    color = S.Parameters.ADAPT.Cross.Color;
 
-cross.LinkToWindowPtr( S.PTB.wPtr )
+    cross = FixationCross( ...
+        dim, ...                       % dimension in pixels
+        width, ...                       % width     in pixels
+        color, ...                       % color     [R G B] 0-255
+        [S.PTB.CenterH S.PTB.CenterV]); % center    in pixels
 
-cross.AssertReady % just to check
+    cross.LinkToWindowPtr(S.PTB.wPtr)
+
+    cross.AssertReady % just to check
 
 end % function

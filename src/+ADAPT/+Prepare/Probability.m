@@ -1,20 +1,22 @@
-function [ probability ] = Probability
-global S
+function [probability] = Probability
+    % PROBABILITY Prépare l'ancien texte de probabilite de récompense.
 
-% color   = S.Parameters.Text.Color;
-color   = S.Parameters.TextColor;
-content = 'EMPTY';
-Xptb    = 'center';
-Yptb    = 'center';
+    global S
 
-probability = Text(...
-    color   ,...
-    content ,...
-    Xptb    ,...
-    Yptb    );
+    % color   = S.Parameters.Text.Color;
+    color   = S.Parameters.TextColor;
+    content = 'EMPTY';
+    Xptb    = 'center';
+    Yptb    = 'center';
 
-probability.LinkToWindowPtr( S.PTB.wPtr );
+    probability = Text( ...
+        color, ...
+        content, ...
+        Xptb, ...
+        Yptb);
 
-probability.AssertReady; % just to check
+    probability.LinkToWindowPtr(S.PTB.wPtr);
+
+    probability.AssertReady; % just to check
 
 end % function

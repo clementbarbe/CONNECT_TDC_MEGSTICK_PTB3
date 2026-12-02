@@ -1,100 +1,100 @@
-function TaskData = EndOfStimulation( TaskData, EP, ER, RR, KL, SR, StartTime, StopTime )
-global S
+function TaskData = EndOfStimulation(TaskData, EP, ER, RR, KL, SR, StartTime, StopTime)
+    % ENDOFSTIMULATION Finalise les enregistreurs et les diagnostics de l'ancien moteur.
 
-%% End of stimulation
+    global S
 
-% EventRecorder
-% if size(EP.Data,2)>3
-%     EP.Data(:,4:end) = [];
-% end
-ER.ClearEmptyEvents;
-ER.ComputeDurations;
-ER.BuildGraph;
-ER.MakeBlocks;
-ER.BuildGraph('block');
-TaskData.ER = ER;
+    %% End of stimulation
 
-% Response Recorder
-RR.ClearEmptyEvents;
-RR.ComputeDurations;
-% RR.MakeBlocks;
-RR.BuildGraph;
-TaskData.RR = RR;
+    % EventRecorder
+    % if size(EP.Data,2)>3
+    %     EP.Data(:,4:end) = [];
+    % end
+    ER.ClearEmptyEvents;
+    ER.ComputeDurations;
+    ER.BuildGraph;
+    ER.MakeBlocks;
+    ER.BuildGraph('block');
+    TaskData.ER = ER;
 
-% KbLogger
-KL.GetQueue;
-KL.Stop;
-switch S.OperationMode
-    case 'Acquisition'
-    case 'FastDebug'
-        TR = 2.030; % seconds
-        nbVolumes = ceil( EP.Data{end,2} / TR ) ; % nb of volumes for the estimated time of stimulation
-        KL.GenerateMRITrigger( TR , nbVolumes + 2 , StartTime );
-    case 'RealisticDebug'
-        TR = 2.030; % seconds
-        nbVolumes = ceil( EP.Data{end,2} / TR ); % nb of volumes for the estimated time of stimulation
-        KL.GenerateMRITrigger( TR , nbVolumes + 2, StartTime );
-    otherwise
-end
-KL.ScaleTime;
-KL.ComputeDurations;
-KL.BuildGraph;
-TaskData.KL = KL;
+    % Response Recorder
+    RR.ClearEmptyEvents;
+    RR.ComputeDurations;
+    % RR.MakeBlocks;
+    RR.BuildGraph;
+    TaskData.RR = RR;
 
-% SampleRecorder
-SR.ClearEmptySamples
-TaskData.SR = SR;
+    % KbLogger
+    KL.GetQueue;
+    KL.Stop;
+    switch S.OperationMode
+        case 'Acquisition'
+        case 'FastDebug'
+            TR = 2.030; % seconds
+            nbVolumes = ceil(EP.Data{end, 2} / TR); % nb of volumes for the estimated time of stimulation
+            KL.GenerateMRITrigger(TR, nbVolumes + 2, StartTime);
+        case 'RealisticDebug'
+            TR = 2.030; % seconds
+            nbVolumes = ceil(EP.Data{end, 2} / TR); % nb of volumes for the estimated time of stimulation
+            KL.GenerateMRITrigger(TR, nbVolumes + 2, StartTime);
+        otherwise
+    end
 
-% Save some values
-TaskData.StartTime = StartTime;
-TaskData.StopTime  = StopTime;
+    KL.ScaleTime;
+    KL.ComputeDurations;
+    KL.BuildGraph;
+    TaskData.KL = KL;
 
-%% Send infos to base workspace
+    % SampleRecorder
+    SR.ClearEmptySamples
+    TaskData.SR = SR;
 
-assignin('base','EP',EP)
-assignin('base','ER',ER)
-assignin('base','RR',RR)
-assignin('base','KL',KL)
-assignin('base','SR',SR)
+    % Save some values
+    TaskData.StartTime = StartTime;
+    TaskData.StopTime  = StopTime;
 
-assignin('base','TaskData',TaskData)
+    %% Send infos to base workspace
 
-%% Close all audio devices
+    assignin('base', 'EP', EP)
+    assignin('base', 'ER', ER)
+    assignin('base', 'RR', RR)
+    assignin('base', 'KL', KL)
+    assignin('base', 'SR', SR)
 
-% Close the audio device
-% PsychPortAudio('Close');
+    assignin('base', 'TaskData', TaskData)
 
+    %% Close all audio devices
 
-%% Close parallel port
+    % Close the audio device
+    % PsychPortAudio('Close');
 
-switch S.ParPort
-    case 'Parallel'
-        CloseParPort;    
-    case 'Arduino'
-        Common.CloseCOMArduinoPort;    
-    case 'Off'
-end
+    %% Close parallel port
 
+    switch S.ParPort
+        case 'Parallel'
+            CloseParPort;
+        case 'Arduino'
+            Common.CloseCOMArduinoPort;
+        case 'Off'
+    end
 
-%% Diagnotic
+    %% Diagnotic
 
-switch S.Task
-    
-    case 'SEQ'
-        
-        switch S.OperationMode
-            
-            case 'Acquisition'
-                
-            case 'FastDebug'
-                plotDelay(EP,ER)
-                
-            case 'RealisticDebug'
-                plotDelay(EP,ER)
-                
-        end
-        
-end
+    switch S.Task
 
+        case 'SEQ'
+
+            switch S.OperationMode
+
+                case 'Acquisition'
+
+                case 'FastDebug'
+                    plotDelay(EP, ER)
+
+                case 'RealisticDebug'
+                    plotDelay(EP, ER)
+
+            end
+
+    end
 
 end % function

@@ -1,10 +1,10 @@
-function [newX, newY] = QueryMouseData( wPtr, Xorigin, Yorigin, ScreenHeight )
+function [newX, newY] = QueryMouseData(wPtr, Xorigin, Yorigin, ScreenHeight)
 
-% Fetch data
-[x,y] = GetMouse(wPtr); % (x,y) in PTB coordiantes
+    % QUERYMOUSEDATA Convertit la souris PTB en coordonnees centrees, Y positif vers le haut.
+    [x, y] = GetMouse(wPtr); % (x,y) in PTB coordiantes
 
-% PTB coordinates to Origin coordinates
-newX =  x - Xorigin               ;
-newY = -y - Yorigin + ScreenHeight ;
+    % PTB coordinates to Origin coordinates
+    newX =  x - Xorigin;
+    newY = -y - Yorigin + ScreenHeight;
 
 end % function

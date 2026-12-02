@@ -1,16 +1,18 @@
-function [ Buttons ] = PrepareResponseButtons
-global S
+function [Buttons] = PrepareResponseButtons
+    % PREPARERESPONSEBUTTONS Prépare les indicateurs des doigts pour la tâche de séquences.
 
-height    = round(S.PTB.wRect(end)*S.Parameters.SEQ.ResponseButtons.ScreenRatio);
-side      = S.Parameters.SEQ.ResponseButtons.Side;
-center    = [S.PTB.CenterH S.PTB.CenterV];
-frameColor= S.Parameters.SEQ.ResponseButtons.frameColor;
-ovalColor = S.Parameters.SEQ.ResponseButtons.buttonsColor;
+    global S
 
-Buttons = ResponseButtons( height , side , center, frameColor, ovalColor );
+    height    = round(S.PTB.wRect(end) * S.Parameters.SEQ.ResponseButtons.ScreenRatio);
+    side      = S.Parameters.SEQ.ResponseButtons.Side;
+    center    = [S.PTB.CenterH S.PTB.CenterV];
+    frameColor = S.Parameters.SEQ.ResponseButtons.frameColor;
+    ovalColor = S.Parameters.SEQ.ResponseButtons.buttonsColor;
 
-Buttons.LinkToWindowPtr( S.PTB.wPtr )
+    Buttons = ResponseButtons(height, side, center, frameColor, ovalColor);
 
-Buttons.AssertReady % just to check
+    Buttons.LinkToWindowPtr(S.PTB.wPtr)
+
+    Buttons.AssertReady % just to check
 
 end % function

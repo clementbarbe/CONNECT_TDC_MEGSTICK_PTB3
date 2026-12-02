@@ -1,14 +1,14 @@
-function [ ER, RR, StopTime ] = StopTimeEvent( EP, ER, RR, StartTime, evt )
+function [ER, RR, StopTime] = StopTimeEvent(EP, ER, RR, StartTime, evt)
 
-% Fixation duration handeling
+    % STOPTIMEEVENT Attend la fin prevue et enregistre l'arret de l'ancien moteur.
 
-StopTime = WaitSecs('UntilTime', StartTime + ER.Data{ER.EventCount,2} + EP.Data{evt-1,3} );
+    StopTime = WaitSecs('UntilTime', StartTime + ER.Data{ER.EventCount, 2} + EP.Data{evt - 1, 3});
 
-% Record StopTime
-ER.AddStopTime( 'StopTime' , StopTime - StartTime );
-RR.AddStopTime( 'StopTime' , StopTime - StartTime );
+    % Record StopTime
+    ER.AddStopTime('StopTime', StopTime - StartTime);
+    RR.AddStopTime('StopTime', StopTime - StartTime);
 
-ShowCursor;
-Priority( 0 );
+    ShowCursor;
+    Priority(0);
 
 end % function

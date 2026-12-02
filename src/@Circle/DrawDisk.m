@@ -1,8 +1,8 @@
-function DrawDisk( obj )
+function DrawDisk(obj)
 
-% Mask, to fill the hole
-Screen('FillOval',obj.wPtr,...
-    obj.diskCurrentColor,...
-    obj.Rect);
+    % DRAWDISK Dessine le disque de fond.
+    Screen('FillOval', obj.wPtr, ...
+        obj.diskCurrentColor, ...
+        obj.Rect);
 
 end % function
