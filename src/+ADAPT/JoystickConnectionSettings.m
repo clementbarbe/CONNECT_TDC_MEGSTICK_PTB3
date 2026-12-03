@@ -1,7 +1,7 @@
 function config = JoystickConnectionSettings(handles)
     % JOYSTICKCONNECTIONSETTINGS Lit les réglages de connexion, indépendants de la courbe de réponse.
 
-    config = struct('Transport', 'USBHID', 'Port', '', 'BaudRate', 57600, ...
+    config = struct('Transport', 'SerialPJS', 'Port', 'COM4', 'BaudRate', 57600, ...
         'ConnectTimeout', 3, 'StaleTimeout', 0.5, 'MinSyncFrames', 8, ...
         'Scale', 32, 'InvertX', false, 'InvertY', true, 'RawCenter', [0 0]);
     if nargin > 0 && ischar(handles)
@@ -9,6 +9,8 @@ function config = JoystickConnectionSettings(handles)
     elseif nargin > 0 && isfield(handles, 'popup_JoystickTransport')
         if get(handles.popup_JoystickTransport, 'Value') == 2
             config.Transport = 'SerialPJS';
+        else
+            config.Transport = 'USBHID';
         end
 
         config.Port = strtrim(get(handles.edit_JoystickSerialPort, 'String'));

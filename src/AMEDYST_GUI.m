@@ -4,7 +4,7 @@ function handles = AMEDYST_GUI()
     fig = findall(0, 'Type', 'figure', 'Tag', mfilename);
     if ~isempty(fig)
         handles = guidata(fig(1));
-        if isfield(handles, 'MenuVersion') && handles.MenuVersion == 4
+        if isfield(handles, 'MenuVersion') && handles.MenuVersion == 5
             [labels, ~] = joystickConversionChoices();
             if isfield(handles, 'JoystickProfile')
                 labels{end + 1} = handles.JoystickProfile.Label;
@@ -24,7 +24,7 @@ function handles = AMEDYST_GUI()
         'Name', 'AMEDYST - Session MEG', 'NumberTitle', 'off', 'Units', 'pixels', ...
         'Position', [20 20 850 850], 'Tag', mfilename, 'Color', color);
     handles.AMEDYST_GUI = fig;
-    handles.MenuVersion = 4;
+    handles.MenuVersion = 5;
 
     % Participant et dernier fichier sauvegarde.
     subject = uipanel(fig, 'Title', 'Participant et donnees', 'Units', 'normalized', ...
@@ -50,6 +50,7 @@ function handles = AMEDYST_GUI()
     label(displayPanel, [0.59 0.60 0.38 0.24], 'Sortie des triggers EEG / MEG');
     handles.popup_TriggerOutput = control(displayPanel, 'popupmenu', ...
         [0.59 0.17 0.38 0.35], {'Desactives', 'Port parallele', 'COM / Arduino', 'Parallele + Arduino'});
+    set(handles.popup_TriggerOutput, 'Value', 2);
 
     % Connexion du joystick et conditions de la session.
     handles.uipanel_Task_ADAPT = uipanel(fig, 'Title', 'Session complete : familiarisation et blocs 1 a 8', ...
@@ -69,7 +70,7 @@ function handles = AMEDYST_GUI()
     defaults = ADAPT.JoystickSettings();
     handles.edit_xmin_ymin_xmax_ymax = control(inputPanel, 'edit', [0 0.3 0.9 0.2], ...
         num2str(defaults.DefaultCalibration));
-    set(inputPanel, 'SelectedObject', []);
+    set(inputPanel, 'SelectedObject', handles.radiobutton_Joystick);
     label(panel, [0.65 0.80 0.32 0.10], 'Contrebalancement');
     handles.popup_Counterbalance = control(panel, 'popupmenu', [0.65 0.69 0.33 0.10], MEG.CounterbalanceLabels());
     label(panel, [0.65 0.56 0.32 0.10], 'Courbe du joystick');

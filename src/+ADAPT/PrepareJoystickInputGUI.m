@@ -1,6 +1,7 @@
 function handles = PrepareJoystickInputGUI(handles)
     % PREPAREJOYSTICKINPUTGUI Ajoute les contrôles de connexion sans ouvrir le joystick.
 
+    defaults = ADAPT.JoystickConnectionSettings();
     panel = handles.uipanel_CursorInput;
     fig = ancestor(panel, 'figure');
     position = get(fig, 'Position');
@@ -18,12 +19,13 @@ function handles = PrepareJoystickInputGUI(handles)
         'Visible', 'on', 'Enable', 'off', 'FontSize', 8);
     handles.popup_JoystickTransport = control('popupmenu', [0.03 0.57 0.40 0.17], ...
         {'USB HID JOY', 'Serie PJS / 651'}, 'transport');
+    set(handles.popup_JoystickTransport, 'Value', 2);
     handles.popup_JoystickSerialPort = control('popupmenu', [0.46 0.57 0.37 0.17], ...
         {'Aucun port detecte'}, 'port');
     handles.pushbutton_JoystickRefreshPorts = control('pushbutton', [0.85 0.57 0.12 0.17], ...
         'MAJ', 'refresh');
     handles.edit_JoystickSerialPort = control('edit', [0.03 0.36 0.40 0.17], ...
-        '', 'portedit');
+        defaults.Port, 'portedit');
     set(handles.edit_JoystickSerialPort, 'TooltipString', ...
         'Port detecte ou saisi manuellement : COM3, /dev/ttyUSB0, /dev/cu...');
     handles.popup_JoystickBaud = control('popupmenu', [0.46 0.36 0.22 0.17], ...
@@ -38,12 +40,14 @@ function handles = PrepareJoystickInputGUI(handles)
         'Position', [0.03 0.00 0.94 0.12], 'BackgroundColor', color, ...
         'HorizontalAlignment', 'left', 'FontSize', 8, 'String', ...
             'Selectionnez Joystick, puis USB HID ou Serie PJS.');
-    handles.ActiveJoystickTransport = 'USBHID';
+    handles.ActiveJoystickTransport = defaults.Transport;
     handles.JoystickCalibrationCenters = struct('USBHID', [0 0], 'SerialPJS', [0 0]);
     handles.SerialAxisInversion = [false true];
     handles.JoystickCalibrations.USBHID = get(handles.edit_xmin_ymin_xmax_ymax, 'String');
     serialDefaults = ADAPT.JoystickConnectionSettings('SerialPJS');
     handles.JoystickCalibrations.SerialPJS = num2str(serialDefaults.DefaultCalibration);
+    set(handles.edit_xmin_ymin_xmax_ymax, 'String', ...
+        handles.JoystickCalibrations.(handles.ActiveJoystickTransport));
 
     function item = control(style, position, content, action)
         % Cree un contrôle de l'interface.

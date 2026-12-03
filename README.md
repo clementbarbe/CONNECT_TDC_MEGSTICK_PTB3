@@ -26,6 +26,8 @@ setup_StimTemplate
 AMEDYST_main
 ```
 
+Par défaut, le menu sélectionne **Joystick → Série PJS / 651**, **COM4**, **57600 bauds** et les triggers sur **Port parallèle**.
+
 1. Renseigner l'identifiant du participant, l'écran et le mode d'exécution. En Acquisition, le lancement attend un trigger TTL clavier ou série PJS.
 2. Choisir **Joystick**, puis **USB HID JOY** ou **Série PJS / 651**. En série, sélectionner le port déjà connecté, conserver 57600 bauds et cliquer sur **Tester**. Dans **Calibration**, mesurer d'abord le centre avec la manette au repos (**Espace**), parcourir ensuite toute la course et valider avec **Échap**. Sélectionner le profil de réponse ; **Comparer les courbes du joystick** permet de visualiser et d'appliquer un profil linéaire ou exponentiel.
 3. Sélectionner le contrebalancement et la sortie des triggers : désactivés, port parallèle, COM/Arduino ou les deux. La tâche ne comporte plus de récompense en points.
