@@ -13,13 +13,19 @@ assert(strcmp(which('OpenParPort'),fullfile(fixture,'OpenParPort.m')));
 assert(height(catalog)==39 && numel(unique(catalog.Code))==39);
 assert(all(catalog.Code>0 & catalog.Code<=255) && all(mod(catalog.Code,1)==0));
 assert(codes.CursorOn~=codes.TargetOn && codes.SessionStart~=codes.TooSlow);
+assert(codes.TrialEnd==11 && codes.BlockEnd==6);
 event={'Deviation',0,1,3,17,30,60,4,0,0,1,0};
+% Include a normal trial boundary and a block boundary with back-to-back codes.
+events={'CursorOn','TargetOn','Recentered','TrialEnd','TrialStart', ...
+    'Recentered','TrialEnd','BlockEnd','ShortBreakStart'};
+expectedCodes=cellfun(@(name)codes.(name),events(:));
 for mode={'Off','Parallel','Arduino','Both'}
     S=struct('ParPort',mode{1}); TaskTestIO=struct('Time',100);
     TriggerTestIO=triggerFixtureState(); TriggerTestIO.WriteDelay=0.0001;
     Common.PrepareParPort();
-    Common.SendParPortMessage('CursorOn',100,99,event);
-    Common.SendParPortMessage('TargetOn',100,99,event);
+    for name=events
+        Common.SendParPortMessage(name{1},100,99,event);
+    end
     log=struct2table(S.TriggerLog,'AsArray',true);
     assert(all(log.Block==3 & log.Trial==17 & log.RotationDeg==30 & log.TargetDeg==60));
     assert(all(log.EventTimeS==1));
@@ -32,10 +38,10 @@ for mode={'Off','Parallel','Arduino','Both'}
         assert(all(log.WriteReturnTimeS>=log.WriteCallTimeS));
         assert(all(log.ResetCallTimeS-log.WriteReturnTimeS>=codes.duration-1e-10));
         assert(all(log.DelayFromEventMs>=0));
-        if ismember(mode{1},{'Parallel','Both'}), checkPulses(TriggerTestIO.ParallelWrites,codes); end
-        if ismember(mode{1},{'Arduino','Both'}), checkPulses(TriggerTestIO.ArduinoWrites,codes); end
+        if ismember(mode{1},{'Parallel','Both'}), checkPulses(TriggerTestIO.ParallelWrites,expectedCodes,codes); end
+        if ismember(mode{1},{'Arduino','Both'}), checkPulses(TriggerTestIO.ArduinoWrites,expectedCodes,codes); end
         if strcmp(mode{1},'Both')
-            assert(height(log)==4 && isequal(log.Code,[codes.CursorOn;codes.CursorOn;codes.TargetOn;codes.TargetOn]));
+            assert(isequal(log.Code,repelem(expectedCodes,2)));
         end
     end
     before=numel(S.TriggerLog);
@@ -72,12 +78,17 @@ assert(~TriggerTestIO.ParallelOpen && TriggerTestIO.Closed==1);
 disp('PASS: unique trigger map, parallel/Arduino/both, pulse timings, reset and error cleanup.');
 end
 
-function checkPulses(writes,codes)
+function checkPulses(writes,expectedCodes,codes)
 p= find(writes(:,2)>0);
-assert(isequal(writes(p,2),[codes.CursorOn;codes.TargetOn]));
+assert(isequal(writes(p,2),expectedCodes));
 assert(all(writes(p+1,2)==0));
-assert(all(writes(p+1,1)-writes(p,1)>=codes.duration-1e-10));
-assert(writes(p(2),1)-writes(p(1)+1,1)>=codes.gap-1e-10);
+endPulse=ismember(expectedCodes,[11 6]);
+high=repmat(codes.duration,size(p));
+high(endPulse)=0.010;
+low=repmat(codes.gap,numel(p)-1,1);
+low(endPulse(1:end-1) | endPulse(2:end))=0.010;
+assert(all(writes(p+1,1)-writes(p,1)>=high-1e-10));
+assert(all(writes(p(2:end),1)-writes(p(1:end-1)+1,1)>=low-1e-10));
 end
 
 function restore(oldS,oldTask,oldTrigger,oldPath,oldFolder)

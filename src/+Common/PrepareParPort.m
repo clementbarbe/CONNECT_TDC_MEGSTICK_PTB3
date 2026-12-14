@@ -7,6 +7,7 @@ function codes = PrepareParPort()
     S.TriggerMapVersion = 1;
     S.TriggerLog = repmat(Common.TriggerLogTemplate(), 0, 1);
     S.TriggerLastZero = NaN;
+    S.TriggerLastGap = codes.gap;
     S.TriggerPorts = struct('Parallel', false, 'Arduino', false);
     if ~ismember(S.ParPort, {'Off', 'Parallel', 'Arduino', 'Both'})
         error('MEG:TriggerMode', 'Unknown trigger mode: %s', S.ParPort);

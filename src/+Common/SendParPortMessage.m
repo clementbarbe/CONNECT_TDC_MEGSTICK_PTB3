@@ -36,6 +36,10 @@ function SendParPortMessage(message, eventTime, startTime, event)
         S.TriggerLastZero = NaN;
     end
 
+    if ~isfield(S, 'TriggerLastGap')
+        S.TriggerLastGap = S.ParPortMessages.gap;
+    end
+
     mode = S.ParPort;
     switch mode
         case 'Off'
@@ -76,12 +80,18 @@ function SendParPortMessage(message, eventTime, startTime, event)
         return;
     end
 
+    duration = S.ParPortMessages.duration;
+    gap = S.ParPortMessages.gap;
+    if any(strcmp(message, {'TrialEnd', 'BlockEnd'}))
+        duration = max(duration, S.ParPortMessages.endDuration);
+        gap = max(gap, S.ParPortMessages.endGap);
+    end
+
     try
 
         % Respecte le niveau bas, puis emet le code et son retour a zéro.
-        gap = S.ParPortMessages.gap;
         if isfinite(S.TriggerLastZero)
-            remaining = gap - (GetSecs - S.TriggerLastZero);
+            remaining = max(gap, S.TriggerLastGap) - (GetSecs - S.TriggerLastZero);
             if remaining > 0
                 WaitSecs(remaining);
             end
@@ -98,7 +108,7 @@ function SendParPortMessage(message, eventTime, startTime, event)
             S.TriggerLog(k).WriteReturnTimeS = GetSecs - startTime;
         end
 
-        WaitSecs(S.ParPortMessages.duration);
+        WaitSecs(duration);
         for i = 1:numel(outputs)
             k = indices(i);
             S.TriggerLog(k).ResetCallTimeS = GetSecs - startTime;
@@ -107,6 +117,7 @@ function SendParPortMessage(message, eventTime, startTime, event)
         end
 
         S.TriggerLastZero = GetSecs;
+        S.TriggerLastGap = gap;
         for k = indices
             S.TriggerLog(k).Sent = true;
             S.TriggerLog(k).Status = 'sent';
@@ -137,6 +148,7 @@ function SendParPortMessage(message, eventTime, startTime, event)
         end
 
         S.TriggerLastZero = GetSecs;
+        S.TriggerLastGap = gap;
         rethrow(err);
     end
 end

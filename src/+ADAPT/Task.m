@@ -334,12 +334,13 @@ function TaskData = Task()
                 trial.ReturnStabilizationTimeMs trial.ReturnTotalTimeMs ...
                 trial.ReturnRequired trial.ReturnComplete]);
             if ~EXIT
-                logEvent('TrialEnd', GetSecs);
+                trialEndTime = GetSecs;
+                logEvent('TrialEnd', trialEndTime);
                 trialActive = false;
                 nextEvent = EP.Data(evt + 1, :);
                 if strcmp(nextEvent{1}, 'StopTime') || strcmp(nextEvent{1}, 'PauseTime') || ...
                         nextEvent{4} ~= event{4}
-                    logEvent('BlockEnd', GetSecs);
+                    logEvent('BlockEnd', trialEndTime);
                     blockActive = false;
                 end
             end

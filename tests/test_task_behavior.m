@@ -119,10 +119,17 @@ else
 end
 assert(sum(strcmp(log.Event,'SessionStart'))==1);
 if strcmp(result.SessionStatus,'complete')
-    assert(sum(strcmp(log.Event,'TrialStart'))==height(result.Trials));
-    assert(sum(strcmp(log.Event,'TrialEnd'))==height(result.Trials));
+    trialStart=log(strcmp(log.Event,'TrialStart'),:);
+    trialEnd=log(strcmp(log.Event,'TrialEnd'),:);
+    assert(isequal(trialStart.Trial,result.Trials.Trial,trialEnd.Trial));
+    assert(isequal(trialStart.Block,result.Trials.Block,trialEnd.Block));
+    assert(all(trialEnd.EventTimeS>trialStart.EventTimeS));
     assert(sum(strcmp(log.Event,'TargetOn'))==height(result.Trials));
-    assert(sum(strcmp(log.Event,'BlockStart'))==9 && sum(strcmp(log.Event,'BlockEnd'))==9);
+    blockStart=log(strcmp(log.Event,'BlockStart'),:);
+    blockEnd=log(strcmp(log.Event,'BlockEnd'),:);
+    assert(isequal(blockStart.Block,(0:8)',blockEnd.Block));
+    [found,lastTrial]=ismember(blockEnd.Trial,trialEnd.Trial);
+    assert(all(found) && isequal(blockEnd.EventTimeS,trialEnd.EventTimeS(lastTrial)));
     assert(sum(strcmp(log.Event,'ShortBreakStart'))==5 && sum(strcmp(log.Event,'LongBreakStart'))==2);
     assert(sum(strcmp(log.Event,'SessionEnd'))==1);
     a=log(strcmp(log.Event,'ReturnArrival'),:);

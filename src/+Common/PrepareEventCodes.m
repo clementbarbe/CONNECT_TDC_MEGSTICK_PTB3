@@ -12,9 +12,11 @@ function [codes, catalog] = PrepareEventCodes()
     values = [1:6 10:13 20:27 30:38 40:43 50:54 60:62];
     assert(numel(unique(values)) == numel(names) && all(values >= 1 & values <= 255));
     codes = cell2struct(num2cell(values), names, 2);
-    % Change these two values only after checking the acquisition device.
+    % Pulse timings in seconds. End markers can follow other pulses immediately.
     codes.duration = 0.003;
     codes.gap = 0.001;
+    codes.endDuration = 0.010;
+    codes.endGap = 0.010;
     catalog = table(names(:), values(:), repmat(1, numel(names), 1), ...
         'VariableNames', {'Event', 'Code', 'MapVersion'});
 end
